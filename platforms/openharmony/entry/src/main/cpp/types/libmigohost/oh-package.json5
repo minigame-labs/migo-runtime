@@ -1,0 +1,6 @@
+{
+  "name": "libmigohost.so",
+  "types": "./index.d.ts",
+  "version": "1.0.0",
+  "description": "The OpenHarmony host's native module (cpp/napi_init.cpp, cpp/host_service_bridge.cpp)."
+}

@@ -5,6 +5,8 @@
   "main": "",
   "author": "Migo contributors",
   "license": "LicenseRef-Migo-Binary-1.0",
-  "dependencies": {}
+  "dependencies": {
+    "libmigohost.so": "file:./src/main/cpp/types/libmigohost"
+  }
 }
 

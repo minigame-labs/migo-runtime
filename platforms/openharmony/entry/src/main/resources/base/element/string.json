@@ -2,15 +2,35 @@
   "string": [
     {
       "name": "module_desc",
-      "value": "module description"
+      "value": "Migo OpenHarmony host"
     },
     {
       "name": "EntryAbility_desc",
-      "value": "description"
+      "value": "Runs HTML5 and mini-game content in the Migo engine"
     },
     {
       "name": "EntryAbility_label",
-      "value": "label"
+      "value": "Migo"
+    },
+    {
+      "name": "permission_location_reason",
+      "value": "The game asked for your location."
+    },
+    {
+      "name": "permission_microphone_reason",
+      "value": "The game asked to record audio."
+    },
+    {
+      "name": "permission_camera_reason",
+      "value": "The game asked to use the camera."
+    },
+    {
+      "name": "permission_bluetooth_reason",
+      "value": "The game asked to use Bluetooth devices."
+    },
+    {
+      "name": "permission_calendar_reason",
+      "value": "The game asked to add an event to your calendar."
     }
   ]
 }

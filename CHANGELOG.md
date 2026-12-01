@@ -7,7 +7,171 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## v0.9.20 (2026-12-01)
+
 ### Added
+- The Linux player takes `MIGO_PLAYER_PIXEL_RATIO`: the device pixel ratio it reports and presents at, the surface
+  its size in physical pixels and content's window that over the ratio (2: a 360 x 640 window on the 720 x 1280
+  surface). What depends on the ratio showed only on a phone: at 2 the player reproduces the Tuanjie WebGL build growing
+  its buffer each frame from its canvas's box times the ratio, which the Mate 30 found (migo-web-adapter #36).
+- OpenHarmony host: scanCode through the system's scanner (Scan Kit's `startScanForResult`): its page over the game,
+  the camera and, unless content asks for the camera only, its gallery; the kinds content asks for become the
+  scanner's (bar codes and QR codes by default, as on Android), and the result is the reference's -- the text, the kind
+  by the reference's name, `UTF-8`, an empty path and the text's bytes in base64. A player who leaves it is `cancel`;
+  a second scan while one is up is refused.
+- OpenHarmony's first conformance record (`contracts/runtime/api-conformance-ohos.json`): the suite's 131 bundles
+  on the API 20 emulator (3576 checks), then api-spec, device-spec and lan-spec again with the vibration checks and the
+  LAN peer the emulator lane now has, and scan-spec with the scanner, then the whole suite again with the x87 fix below (2026-12-01: chooseImage,
+  chooseMessageFile and compressImage verified, the first canvas of a process no longer sizeless) -- 234 APIs verified.
+  The matrix counts OpenHarmony 354/382 ready, from 226 before anything was measured; what is left is Bluetooth (no peer
+  on the emulator), what the emulator cannot judge (its readback, camera frames, microphone, the ACL-only pasteboard)
+  and location (the emulator's position is set only through its window).
+- Windows: createVideoDecoder and getGameRecorder through Media Foundation. A source reader decodes (its video
+  processor turning the frames into RGB32, made RGBA in the engine), timed from the video's first frame: the MP4 source
+  leaves an edit list unapplied. The recorder reads the frames back from memory into the system's H.264 encoder through
+  a sink writer, MP4 named as the container rather than read from the `.part` file's extension. The Windows ledgers no
+  longer list the decoder.
+- OpenHarmony: getGameRecorder -- the frames read back from memory, turned into NV12 (BT.709) straight into the
+  system's H.264 encoder (buffer mode) and written to MP4 by its muxer; share and the share button with it. The
+  decoder and the encoder share their AVCodec declarations (`engine/crates/platform/src/ohos/media.rs`). Gamepads
+  are recorded as an OpenHarmony gap: its public input API has no joystick axes.
+- OpenHarmony: createVideoDecoder through the system's demuxer and video decoder (`OH_AVSource` / `OH_AVDemuxer` /
+  `OH_VideoDecoder` in buffer mode), NV12 or NV21 turned into RGBA in the engine; a seek decodes from the keyframe
+  before the position to the frame shown at it, as on the other platforms. The SDK package links the media libraries.
+- OpenHarmony: the engine answers setInnerAudioOption (no silent switch to obey) and getAvailableAudioSources (`auto`
+  where the system's audio routing lists an input), and reports the system's interruptions of its OHAudio stream as
+  onAudioInterruptionBegin/End -- pausing it on a PAUSE or STOP hint and starting it again on RESUME unless the engine
+  had paused it itself.
+- OpenHarmony host: a physical keyboard (DOM code and key, modifiers, auto-repeat), the mouse (every button) and its
+  wheel (lines; a touchpad's swipe in pixels), and the system's memory warnings as onMemoryWarning.
+- OpenHarmony host: createCamera -- the system's camera previewing over the game where content put it (covering its
+  view), the back or front camera, flash, photos of content's size and quality (their size as a viewer shows them),
+  zoom to the camera's range, video through the system's recorder with its cover, and content's frames from a second
+  preview stream (YUV turned into RGBA natively); STOP when the system takes the camera away (it opens again with the
+  app), AUTH_CANCEL without the permission. A camera that cannot add the frames' stream goes on without it.
+- OpenHarmony host: getRecorderManager -- the microphone through the system's audio capturer, recorded as AAC (ADTS
+  framed, each of content's frames a whole packet), MP3 where the system encodes it, PCM or WAV; start, pause, resume
+  and stop report as on the other hosts, frames of content's size with the last flagged, the duration up in real time
+  even when the microphone stalls, and interruptions; scope.record asks the player for the microphone.
+- OpenHarmony host: Bluetooth -- as a central, the adapter (asking the player for Bluetooth the first time), BLE scanning
+  with the advertisement's manufacturer data, service UUIDs, local name and service data, iBeacons, pairing, and GATT
+  connections, services, characteristics, reads, writes, notifications, RSSI and MTU; as a peripheral, GATT servers,
+  content's answers to a central's reads and writes, subscriptions and advertising (an iBeacon too). Failures carry
+  the common platform's codes (10000-10013, -1, 11000-11006).
+- OpenHarmony host: createVideo -- the system's media player on a surface of its own over the game, answering play,
+  pause, stop, seek and full screen once done, reporting play, pause, end, waiting, position (to the millisecond) and
+  buffering, with the host's own controls (a centre play button, play/pause, position, a progress bar, full screen).
+- OpenHarmony host: the host-service channel, answered in ArkTS (`platforms/openharmony/entry/src/main/ets/migo`). An
+  app's own provider answers what only the app can (adverts, payment, sign-in, sharing, its mini programs, package
+  updates), and built-in services answer what the system offers: the clipboard, toasts, loading indicators, modals and
+  action sheets, the screen's brightness, orientation, screenshots, recording state and privacy mode, `authorize()`
+  through the system's permission prompt, and the settings pages. Vibration, keeping the screen on and the game log
+  are delivered, and the battery, the network, the system switches and the app's authorisations are reported. The host
+  installed none of it: every one of those APIs failed as unsupported (api-platform-matrix ohos: 292 missing -> 36).
+- OpenHarmony host: the motion sensors (accelerometer, gyroscope, device motion, compass), the location (precise and
+  fuzzy) and the soft keyboard -- a field above the system keyboard with content's confirm key, number pad, length and
+  hold, reporting input, confirm, completion and the keyboard's height (api-platform-matrix ohos: 36 missing -> 25,
+  none left in the reference platform's scope).
+- OpenHarmony host: images and media -- chooseImage, chooseMedia (with a video's length, size and cover),
+  chooseMessageFile and saveFileToDisk through the system's pickers, saveImageToPhotosAlbum through its save
+  confirmation, compressImage, previewImage and previewMedia in a full-screen viewer.
+- `performance.mark()` and `performance.measure()` (User Timing Level 3), `getEntries()`, `getEntriesByType()`,
+  `getEntriesByName()`, `clearMarks()`, `clearMeasures()`, and the `PerformanceEntry`, `PerformanceMark` and
+  `PerformanceMeasure` classes: marks with a structured-cloned `detail`, measures between marks, times or a dictionary
+  as the specification computes them, the timeline sorted by start time. tracing-wasm, which Bevy's log plugin uses on
+  the web, marks and measures every span, and its first span threw through the WebAssembly that called it.
+- An AudioNode is an EventTarget (Web Audio API): `addEventListener`, `removeEventListener` (with `once`, `capture`,
+  `signal` and listener objects) and `dispatchEvent`, each listener's exception reported. A scheduled source's `ended`
+  reaches its listeners after its `onended` handler, and its end is watched while either wants it. The nodes had the
+  platform's `onended` alone; Godot's web audio listens for `ended` with addEventListener and threw before its first
+  sound.
+- `structuredClone(value, { transfer })` (HTML): the value through the structured serialisation and back -- deno_core's,
+  V8's own serializer, as browsers on V8 have it -- with the ArrayBuffers in `transfer` moved into the clone and
+  detached. What cannot be cloned is a DataCloneError; a getter's exception is its own. Under Performance+ it is the
+  platform's own serializer (WebKit's, a mark's `detail` before iOS 15.4, without transfer). It was not defined.
+- `reportError(e)` (HTML, WindowOrWorkerGlobalScope): reports `e` as an exception nothing caught is reported -- the
+  game's `onError` listeners and the log, and the game runs on (in a worker, the log) -- and returns; a missing argument
+  is a TypeError. Pages, loaders and adapters report through it what they catch and must not swallow; it was not
+  defined, so they threw from a timer instead or said nothing.
+- Canvas2D: `CanvasPattern.setTransform(matrix)`. The pattern is painted through the matrix (a DOMMatrix2DInit, with
+  its validation; a value that is not finite changes nothing), the context's own transform on top. It was missing --
+  a TypeError -- so a tiled background could not be scrolled or scaled through its pattern. On the wire two records
+  (`SET_FILL_STYLE_PATTERN_TRANSFORMED`, `SET_STROKE_STYLE_PATTERN_TRANSFORMED`, 579/580) carry the matrix; a pattern at
+  the identity keeps the plain record (wire-v1 amendment, additive).
+- `DOMMatrix`, `DOMMatrixReadOnly`, `DOMPoint` and `DOMPointReadOnly` (Geometry Interfaces), beside the Canvas classes,
+  and a 2D context's `getTransform()` answers a DOMMatrix. It answered a plain `{a, ..., f}`, so the
+  `getTransform().inverse()` and `matrixTransform` that p5.js and hit-testing code call on it threw, and content had no
+  DOMMatrix to build `setTransform(matrix)` arguments from. Every attribute and method of the four interfaces, in the
+  specification's arithmetic: sequences of 6 and 16, `fromMatrix` with its validation and fixup, `fromFloat32Array` /
+  `fromFloat64Array`, the immutable operations and their `*Self` forms, `invertSelf` to NaN for a singular matrix, the
+  2D flag as the specification tracks it, `toString` / `toJSON`, and a string parsed as CSS's `transform` (absolute
+  lengths, angles in deg/rad/grad/turn, a relative length or a bad list a SyntaxError). Checked against a browser: 124
+  answers of Chrome 159 to the same calls, equal but for four where the specification differs from it (Chrome keeps
+  CSS lengths as float32 and takes `rotateZ()` for a 2D function).
+- OpenHarmony Performance+: the content origin is cross-origin isolated. Every answer it gives carries
+  `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: require-corp` and
+  `Cross-Origin-Resource-Policy: same-origin`, and ArkWeb honours them on the custom scheme, so the producer's page and
+  Worker are `crossOriginIsolated`: content has `SharedArrayBuffer`, as the embedded product's V8 gives it, and a
+  `performance.now()` that ticks every 5 us rather than 100 (on the emulator, 1482 distinct values in 10 ms against 78).
+  The two products had answered `typeof SharedArrayBuffer` differently. iOS is unchanged: WebKit does not isolate a
+  custom scheme. The synchronous barrier stays the blocking request on both hosts.
+- Android: `libmigo.so` carries a GNU build ID (`.note.gnu.build-id`, 36 bytes), as the Linux SDK's library now states
+  rather than inherits from the host compiler. The library ships stripped, so a tombstone, Play Console or a profiler
+  can name its frames only by matching that ID against an unstripped copy; the Android libraries up to now had none,
+  so no crash report could say which build it came from. It is a hash of the output: builds stay reproducible.
+- WebAudio `ScriptProcessorNode` processes audio (`WebAudioContext.createScriptProcessor(bufferSize, inputs, outputs)`):
+  the content's `onaudioprocess` / `audioprocess` listeners get each block of the node's input with the time its
+  output will play, and what they write into `outputBuffer` is played. It was a JavaScript shell with no node behind
+  it -- the handler was stored and never called, so a game that makes its sound in script was silent. The audio thread
+  hands blocks over through a port it never waits on: a handler that falls behind costs silence, not a stalled thread;
+  output plays two blocks after its input began, the double buffering the API has always had. `bufferSize` is 0 (1024)
+  or a power of two from 256 to 16384, refused otherwise with an IndexSizeError; each side up to 32 channels. A node
+  with a handler is kept alive while it has one, as where the API comes from; let go, it plays out what was sent and
+  is collected. On Performance+ its three ops cross as command / async / command.
+- Android: `libmigo.so`'s read-only data is in its executable segment, as stated now in `engine/.cargo/config.toml`
+  (`--no-rosegment`). The NDK r30 move made it so silently: its clang driver links every target below API 29 that way,
+  because Android 8 and 9's crash unwinder cannot walk a separate read-only segment, while the NDK r23 that built
+  v0.9.19 split the two. Kept for correct crash stacks on the API 26 floor, written down so the layout is a decision.
+- Android: `MigoIpc.invokeInMainProcess(context, task, request, callback)` runs a host's `MainProcessTask` in the
+  app's main process for a handler in the game's process (`:migo`) -- for what only the main process holds, the
+  signed-in account or an order the app's server issued -- while the handler, and the payment, advert or permission UI
+  it opens, stays beside the game's activity. The task class is made in the main process (public, no-argument
+  constructor, the app's own class loader), runs on a worker there, and answers once; the callback runs on the caller's
+  main thread, once. A task that throws or cannot be made, and a main process that ends before answering, are failures
+  with the reason. Called from the main process it runs in place. The service behind it is not exported.
+- Android: a full-screen game runs in a process of its own. `MigoGameActivity` is declared in `:migo` and a task of
+  its own (in Recents while the game runs, gone when it ends): a crash, an out-of-memory or a GPU driver fault in the
+  game ends that process and the host app keeps running; the game's memory is that process's, reclaimed first and
+  returned whole. The `RuntimeConfig` a launch names goes with it -- written to the app's private no-backup storage
+  under a token the intent carries, read in `:migo`, deleted when the game ends -- so prelude scripts of any size
+  cross, and a game the system recreates after ending its process in the background runs on the same config (the
+  in-memory hand-over lost it, even within one process). The components a session keeps state in (the result proxy,
+  the lent-file provider, the scanner) are declared once per process and a session uses its own process's.
+  `MigoRuntime.prewarmGameProcess(context)` starts `:migo` and loads the engine library before a game is opened.
+  Integration is unchanged; a subclass of `MigoGameActivity` runs where its own manifest entry says, and an app that
+  wants the game in its own process removes `android:process` / `android:taskAffinity` with `tools:remove`. A host
+  that delivers the engine through `MigoNativeLoader.setProvider` installs it in `Application.onCreate`, which every
+  process runs. `MigoGameActivity` launches always start a new task (`FLAG_ACTIVITY_NEW_TASK`), from an activity too.
+- `migo.loadFont` reads WOFF and WOFF2 fonts, on every platform: the engine unwraps the container to the TrueType /
+  OpenType font inside it before the platform's font manager sees it, so a web font registers as the font it
+  carries -- the same family and the same glyphs as its .ttf -- wherever Skia's manager is FreeType, DirectWrite or
+  CoreText. Before, a WOFF2 was "invalid typeface data" everywhere and a WOFF loaded only where FreeType had zlib.
+  Web games ship their fonts as WOFF2: PixiJS's web-font loader is one. A WOFF whose tables declare more than 128 MiB
+  of font is refused before it is decoded.
+- WebAudio `OfflineAudioContext` (and `OfflineAudioCompletionEvent`): a graph rendered as fast as the audio thread
+  can into an `AudioBuffer` -- `new OfflineAudioContext(channels, length, sampleRate)` or its options form,
+  `startRendering()`, `suspend(time)` at a render-quantum boundary and `resume()`, the `complete` event. Rendering runs
+  on the audio thread a chunk of at most 16384 frames at a time, so a long render never holds up what is playing, and
+  the context's time is the frames rendered. Libraries construct one as they start: `@pixi/sound`, which every PixiJS
+  game with sound carries, failed its module evaluation without it.
+- The developer docs have a page for the people who make games ("For game developers", first under Getting
+  started, in Chinese and English): the API a game sees and how it matches the mini-game platform's, which adapter is
+  for which code, how a package is laid out, the engines verified, where each API stands on each platform, and the
+  prescreen. The READMEs say how far the API reaches on each platform and point there.
+- Every release publishes `migo-<version>-prescreen.zip` beside the SDKs: the compatibility prescreen (PRESCREEN.md)
+  a game owner runs where the game is -- Python 3.8, no network, the game never leaves the machine -- with that
+  release's API surface, dumped from its own player with the compatibility adapter the hosts ship. The package is
+  reproducible: the same commit gives the same bytes.
 - The Windows Host Kit reports the system's switches, so `getSystemSetting` says how they stand on Windows as it
   does on the other platforms: Wi-Fi and Bluetooth as the machine's radios are (Windows.Devices.Radios -- on where a
   radio of the kind is on, radios that come and go looked for again), the location service as the system's own
@@ -986,6 +1150,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a relink, is INVALID_OPERATION and null, as are a deleted program and one that did not link.
 
 ### Changed
+- File system failures are the platform's error table: `<api>:fail` and the row's words, with the row's `errCode` --
+  a sync call's throw and an async call's `fail` result alike, for every FileSystemManager method. "no such file or
+  directory" and "file already exists" name the path content gave, as the table writes them; nothing names a host
+  path, and a failure that is not the game's is "system error" (1300201) with the detail in the log. An OS error lands
+  on its row by its portable kind, so Linux, Android, Apple and Windows codes agree: a write onto a directory is 1301003
+  everywhere, removing one as a file 1300001, a write into the package 1301004, a path out of the sandbox 1300014, a
+  missing `saveFile` temp file 1301112. The failures had no `errCode` and said what the OS or the engine said:
+  `[NotFound] ...` with both host paths for a failed copy, `Unsupported encoding: x`, `invalid fd`. A few sync
+  methods' argument checks threw a bare `IOError` rather than the `fail` shape; they throw it too. Under
+  Performance+ the words are the same and the `errCode` is still to come (it does not cross the service wire yet).
+- `drawImage(canvas)` with an offscreen WebGL canvas as the source is a GPU copy of its drawing buffer, as a 2D canvas
+  source already was: a flipped blit into a texture in the canvas's own context, kept until the context draws to its
+  default framebuffer again. It was a readback to JavaScript, an un-premultiply pass and a `putImageData` onto a 2D
+  mirror on every draw -- 46 ms a frame for a 1080p canvas, which is what compositing an engine's offscreen canvas costs a
+  page. The screen canvas's WebGL buffer and one with `premultipliedAlpha: false` are still read back, which reads them
+  as they are.
 - `scanCode` on Android opens the SDK's own scanner instead of handing the scan to a ZXing-compatible scanner app,
   which few phones have (none on a Mate 30), so it failed with `no scanner app available` almost everywhere. The
   scanner reads the back camera's picture under a frame -- a code across the frame is read as it comes, a bar code in
@@ -1074,6 +1254,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   function for results like these.
 
 ### Removed
+- ICU's line-break rule sets that only a locale keyword selects -- `-u-lb-strict`, `-u-lb-loose` and Japanese and
+  Korean `-u-lw-phrase` -- from the ICU data every library carries (about 465 KB). Nothing in the engine can pass
+  such a keyword to ICU: V8 drops it from `Intl.v8BreakIterator`'s locale, `Intl.Segmenter` has no line
+  granularity, and text layout breaks under ICU's default locale. Each locale's default line breaking is unchanged,
+  and is now tested in English, Chinese and Japanese.
+- The V8 inspector (the DevTools debugging protocol) from every library. Nothing in Migo opens a DevTools session;
+  deno_core built it unconditionally and decided at run time, so its code was linked for a flag never set (about
+  0.6 MiB of the Android .so). deno_core now carries it behind a feature Migo does not select
+  (`engine/third_party/deno-core-patches/0007`). Content sees no difference: `console` behaves as before.
+- The parts of the bundled SQLite that storage never used: full-text search (FTS3, FTS5), R-trees, the DBSTAT table,
+  column metadata, SOUNDEX, STAT4, the JSON functions, shared cache, the deprecated interfaces, the authorizer and
+  runtime extension loading, whose entry point no longer exists in the library. Every platform now compiles the same
+  SQLite, chosen once in `engine/.cargo/config.toml`: the Android build scripts set options of their own, which kept
+  all of the above but extension loading in Android's library and gave the other platforms none of SQLite's
+  recommended options (double-quoted strings are identifiers only, no allocation statistics...). The key-value store
+  (`migo.setStorage` and the rest) behaves as before -- it is two tables and an index -- and its data files are
+  unchanged. libmigo.so: 304 KiB smaller on Android arm64, 404 KiB on Linux x86_64.
 - `migo.checkUpdate`, which no platform defines, and `UpdateManager`'s `hasUpdate` and `isReady` properties, which
   the platform's manager does not have: what an update is doing is heard through the manager's events.
 - `onAddToFavorites` / `offAddToFavorites` leave the Slim profile with the rest of sharing; the internal hooks that
@@ -1090,6 +1287,287 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the host's configuration could only disagree with the first.
 
 ### Fixed
+- A canvas's `width` and `height` content attributes went through the properties' number conversion:
+  `setAttribute("width", "380px")` -- how Pac-Man (daleharvey/pacman) sizes its canvas -- made it 0 wide. They are
+  parsed as HTML parses them now (the leading digits; the default when there are none, or when the attribute is
+  removed), and a height past 2147483647 falls back to the default height, 150, not to 300.
+- An image from a data URL or over HTTP was refused past 4096 x 4096 pixels, where one from the game's package is
+  decoded up to 8192 x 8192: the same 8192 x 4096 atlas loaded from the package and failed from a CDN, where
+  mini-games keep much of what they load, with nothing to tell content why. Both now have the package's ceiling; a
+  header that claims more is still refused before anything is decoded.
+- InnerAudioContext could not play music longer than about three minutes from a file under 16 MiB -- a 4 MB MP3 of
+  background music: such a file was read whole and decoded whole, and past 64 MiB of PCM (2.9 minutes of 48 kHz stereo)
+  the load failed with errCode 10004. A file over 16 MiB streamed and played. A clip too long to hold decoded now
+  streams from its bytes the same way, keeping only a window of it decoded: refused up front when its header states
+  its length (WAV, Ogg, an MP3 with an Info frame, M4A), and when the decode reaches the ceiling otherwise. Its load
+  answers once it can play, as before.
+- `decodeAudioData` refused anything that decodes past 64 MiB -- 2.9 minutes of 48 kHz stereo -- on every device:
+  three and a half minutes of music was rejected ("resampled output exceeds the PCM budget"), where a browser decodes
+  it. Phaser and Cocos's web builds decode their music this way. The specification gives a decode no streaming form,
+  so its ceiling now follows the device: 64 MiB on a 2 GiB device, scaled with the device's memory past it (256 MiB on
+  8 GiB), with what is held for it in proportion -- the in-flight reservation of each decode (its input and two
+  PCM-sized allocations), the two decodes the process admits at once, the queue that carries a result back and the
+  process's total. A clip an InnerAudioContext loads keeps the 64 MiB it had, as does the decoded-clip cache.
+- An `AudioBuffer` was refused past a fixed 64 MiB, and a runtime's buffers past 128 MiB together (256 MiB for the
+  process), on every device. Godot's web export plays every stream as a sample -- its default since 4.3: it decodes the
+  stream into one buffer and copies that buffer for each playback it starts. Its own 2D platformer demo, with 2.5
+  minutes of stereo music, needed 54 MiB for the decode and 54 for each copy; the third copy was refused, `createBuffer`
+  threw inside the game's frame and Emscripten ended the game before it drew -- a black screen. Three minutes of music
+  did not fit in one buffer at all. The ceiling is now the one WebGL storage has: a quarter of the device's physical
+  memory, never below 512 MiB, for one buffer, one runtime and the process together. Past it `createBuffer` and the
+  `AudioBuffer` constructor throw `NotSupportedError`, as a browser does for an allocation it cannot make (the native
+  refusal used to surface as an `AudioError`).
+- x86_64 OpenHarmony (the emulator): the first double remainder (`%`) content computed came out NaN. A thread starts
+  with its creator's x87 state, and the emulator's app threads arrived with registers left on the x87 stack, which V8's
+  x64 code computes a remainder on (`fprem`); the first `%` overflowed it and later ones ran on the emptied stack.
+  Planck.js went NaN on its first contact (its sweep wraps an angle with `%`). The engine now empties the x87 stack
+  where it creates an isolate -- the page's and each worker's -- and before content runs, and says when it had to.
+  ARM64 devices have no x87.
+- A canvas lets go of a WebGL context the page lost through WEBGL_lose_context when the web adapter asks
+  (`_releaseLostContext`): PixiJS 8 probes for WebGL with a canvas of its own and loses its context at once, and set up
+  after the page loaded, its probe was handed the screen -- whose lost WebGL 1 context then refused the renderer's WebGL
+  2 one, and `app.init` never finished. The released context restores nothing (migo-web-adapter #32).
+- OpenHarmony host: compressImage made every JPEG a PNG -- a decoded pixel map is premultiplied whatever it came from
+  -- so the quality was ignored; whether a picture has alpha is now the source's to say.
+- OpenHarmony host: the screen's turns reach content (onDeviceOrientationChange), which setDeviceOrientation also
+  depends on; device motion's angles follow the display turned either way -- OpenHarmony counts its rotation clockwise,
+  Android counter-clockwise, and the remap had them crossed; chooseMessageFile picks images and videos from the gallery,
+  each named as it is there, and a save to the gallery is named after its file.
+- Files: a path from the package root names a package file, `/images/a.png` as `images/a.png`, as the platform's
+  code-package rule has it -- for the file system, images, audio, fonts and uploads alike, one rule in one place
+  (`shared::vfs::game_virtual_path`). A path under `/user`, `/cache`, `/tmp` or `/code` stays that file. The leading-`/`
+  form was refused ("Path not allowed"), so LayaAir 2, whose loader names every image by the origin's URL (which the
+  web adapter turns into `/images/...`), loaded none. `loadFont` with a sandbox read a path outside those roots from
+  the host; it now looks for it in the package.
+- WebGL: a canvas whose width or height is 0 has a 1x1 drawing buffer, as WebGL 1.0 section 2.2 has it, on the screen
+  canvas as on an offscreen one. The screen's buffer was reallocated at 0, which is no storage and an incomplete
+  framebuffer, and a drawing buffer whose resize failed kept its attachments at the size that failed while it recorded
+  the old one -- so sizing it back was taken as no change, and it never drew again. LayaAir 2 sets its canvas's width
+  and then its height to 0 before it sizes it, and drew nothing. A failed resize now leaves the buffer as it was.
+- Workers: `performance` (High Resolution Time) and User Timing's `PerformanceEntry`, `PerformanceMark` and
+  `PerformanceMeasure`, as a window has them -- WindowOrWorkerGlobalScope's, so a worker has its own time origin and its
+  own marks. The module was evaluated in a worker but nothing was published: `performance.now()` there was a
+  ReferenceError, and Emscripten's code times itself with it in a worker too. The platform's `getPerformance` stays the
+  window's.
+- Modules: a dotted name without its `.js` suffix -- `import './webgl.wasm.framework.unityweb'` -- is its `.js` module
+  when there is no file of the bare name and there is one with the suffix, as the platform's require finds it. A name
+  with a dot was taken as already having its extension, so a Tuanjie (Unity) mini-game export stopped at "No such file"
+  on the import of its engine. A bare name that is a file is still that file.
+- WebGL 2: `UNSIGNED_INT_10F_11F_11F_REV` and `UNSIGNED_INT_5_9_9_9_REV` are upload types. Both were INVALID_ENUM at the
+  first check, so an R11F_G11F_B10F or RGB9_E5 image could not be filled; Bevy's tonemapping table is an RGB9_E5 3D
+  texture, and every lit pixel it mapped came out black.
+- Web Audio: a closed (or closing) context's nodes connect and disconnect as the API has it, without asking the native
+  graph, which the audio thread dropped with the context; a graph change the audio thread refuses is said on the console,
+  never an unhandled rejection content cannot catch (cpal, Bevy's audio, connects every buffer it schedules, and one
+  after its context closed surfaced as "No context found"). Connecting nodes of different contexts is InvalidAccessError.
+- WebGL: a `DEPTH_STENCIL` renderbuffer is allocated as `DEPTH24_STENCIL8`, and reports 24 depth bits. WebGL 1 and 2
+  both take `DEPTH_STENCIL` as a renderbuffer format; OpenGL ES 3 takes only sized ones, so on every GLES host (Android,
+  the Linux player, Windows through ANGLE) the renderbuffer had no storage and a framebuffer it was attached to was
+  incomplete -- Kaplay renders each frame into one, and drew nothing.
+- WebGL 2: `bindBufferBase` and `bindBufferRange` bind the generic target too, as GL has it, and the renderer's state
+  cache now follows. It tracked only the indexed binding, so rebinding an index that already held the buffer was
+  skipped, and the `bufferData(UNIFORM_BUFFER, ...)` after it wrote whichever buffer an earlier call had left on the
+  generic target -- every uniform block filled with another block's data, which drew Godot's 3D scenes black.
+- WebGL: `getUniformBlockIndex` answers a GLuint -- INVALID_INDEX, 4294967295, for a block the program does not have;
+  the op crossed as a small integer, so it was -1 and no `=== gl.INVALID_INDEX` check matched. A query's
+  `QUERY_RESULT` crossed the same way.
+- The `message` an `onError` listener is handed is the error's name and message, then its stack, on every engine. Under
+  Performance+ (JavaScriptCore, whose `stack` is the frames alone) it was the frames without the name or the message.
+- An image's `onload` or `onerror` that throws is reported (the game's `onError` hears it) and the image's listeners
+  still run; it was only logged, and for an empty `src` it escaped the `src` assignment.
+- Canvas2D: `measureText` returns HTML's TextMetrics. The actual bounding box is the glyphs' ink (their outlines'
+  tight bounds, the same under every platform's rasteriser) -- it was the font's line, with the ink's
+  left at 0 and its right at the advance, so a label's "tight" height was the font's (Phaser, Pixi and Babylon size
+  their text objects from it). The font box is the first available font's ascent and descent, the em box its
+  typographic ascent and descent normalised to the font size, the hanging baseline 80% of the ascent and the
+  ideographic baseline the descent (it was a distance down from the line's top, positive). Every value is now from
+  the alignment point and the `textBaseline` line, as they were when measured; they were from the left edge and the
+  alphabetic baseline whatever `textAlign` and `textBaseline` said. `fillText` draws on the same lines: "top" is the
+  em-over baseline, "bottom" the em-under and "ideographic" the descent, where they were the font's line top and
+  bottom and half the descent. `getTextLineHeight` is unchanged (the font's line, gap included).
+- Canvas2D: a gradient or a pattern is a value any context may use, and stays live. Assigned to another context's
+  `fillStyle` or `strokeStyle` it set the style of the context that made it -- which then drew with it -- and left the
+  one it was assigned to as it was; a stop added after the assignment, or a gradient's first two stops added after it,
+  reached nothing. Now a style is sent for the context that uses it, and again before a draw when it changed since
+  (`addColorStop`, `setTransform`), `save()` / `restore()` keeping what the renderer holds. A gradient with one stop
+  paints that colour throughout and one with none transparent black, as HTML has it; both painted opaque black. A
+  pattern is filtered as the context's images are (`imageSmoothingEnabled`): it was always sampled nearest-neighbour,
+  so a scaled pattern was blocky where `drawImage` of the same image, and a browser's pattern, is smooth. A linear
+  gradient whose two points are one, or a radial gradient whose two circles are one, paints nothing (transparent black,
+  still composited), as HTML has it; it painted its last stop, or a ring.
+- A game's listener that throws is reported -- its `onError` listeners and the log hear of it, as of any uncaught
+  exception -- and the listeners after it still run: a canvas event's listeners and `on<type>` handler
+  (`webglcontextlost`, `webglcontextrestored`, `contextlost`, ...), the gamepad connection listeners, an audio source's
+  `onended`, and an `OfflineAudioContext`'s `complete` listeners. The canvas swallowed the exception without a word, so
+  a `webglcontextrestored` handler that failed to rebuild the game's resources left a black screen and no trace; the
+  others wrote it to the log only, where the game's own error reporting never saw it. Every report is written to the
+  engine's log directly rather than through the global `console`, as a browser's own report is: a game that replaced
+  `console.error` with a function that throws had its report escape the dispatch it came from, and the listeners after
+  the throwing one never ran.
+- WebGL: `drawingBufferColorSpace` and `unpackColorSpace` answer and take assignments, and `drawingBufferFormat`
+  exists. Reading or writing either colour-space attribute threw ("not supported"), and three.js assigns both whenever
+  its `outputColorSpace` is set -- `renderer.outputColorSpace = THREE.SRGBColorSpace`, in nearly every example -- so the
+  renderer threw at that line and drew in the wrong space afterwards. Both are now WebGL's PredefinedColorSpace
+  attributes: "srgb", WebIDL's ToString on assignment (a Symbol is a TypeError) and a value the enumeration does not
+  have ignored. "display-p3" is not taken -- the drawing buffer is shown, drawn and uploaded as sRGB, the only space
+  the renderer has -- so the attributes keep saying what the context does, as a 2D context's `colorSpace` does.
+  `drawingBufferFormat` is RGBA8, or RGB8 for `alpha: false`; it was `undefined`. The spec-surface gate now checks
+  every attribute of the context interface.
+- Canvas2D: a 2D context loses its backing storage with the GPU, and gets it back, as HTML's context lost steps have
+  it. When the share group is lost, every 2D context is marked lost and reset to its default state -- the bitmap
+  transparent black, no path, no saved states, every style initial -- and `contextlost` (cancelable) is fired at its
+  canvas; when the share group is back, every context whose `contextlost` was not cancelled is given its new, cleared
+  backing storage, no longer lost, and `contextrestored` is fired. `isContextLost()` is that flag. It was the share
+  group's state read live, nothing was fired, and the context kept its styles, transform and saved states for a bitmap
+  the render thread had thrown away. A read of a lost context's pixels is transparent black of the size asked for
+  without asking; a readback that failed had made an ImageData with no pixels in it. A synchronous Canvas2D or font
+  request the render thread does not answer -- `getImageData`, a snapshot's pixels, `isPointInPath`, `measureText`,
+  `loadFont`, a line height -- now loses the share group, as an unanswered WebGL query does, and answers the op's
+  default (a readback is not asked of a lost share group; a font, a measurement or a hit test, the render thread's own
+  work, still is). On Performance+ the same requests answered a timeout by throwing into content.
+- WebGL: a lost context is lost everywhere, and a restored one starts again, as WebGL's context-loss steps have it.
+  Only the queries that cross to the render thread knew about a loss: `getTexParameter`, `getBufferParameter`,
+  `getVertexAttrib`, `isEnabled` and the rest answered from what the facade kept of a context that no longer existed,
+  every `is*` query said true, a `create*` sent its command, extensions kept working, and after a GPU reset the
+  restored context kept the old one's bindings, capabilities and pixel-store state while the render thread's new
+  context was at GL's initial state. Now every method takes its arguments as WebIDL does -- a WebGL object argument
+  included, so `isSampler({})` is the browser's TypeError -- and then, on a lost context, returns at once without an
+  error: null for a nullable or `any` answer, false, 0, and from a `create*` an object born invalidated (Khronos's
+  context-lost tests). Every object a context made before a loss is invalidated: the `is*` queries answer false for it,
+  and passing it to a context that is back is INVALID_OPERATION. A loss disables every extension but
+  `WEBGL_lose_context`, and the objects `getExtension` gave go inert. A context stays lost from the moment this side
+  learns of the loss until the host restores the share group -- not from when the render thread has its new contexts
+  -- and comes back at WebGL's initial state, with the error state reset, its old objects deleted and the render
+  thread's context set to the initial state and cleared. Every WebGL canvas hears the share group's
+  `webglcontextlost` / `webglcontextrestored`, not the main canvas alone. `WEBGL_lose_context` follows its
+  specification: a second `loseContext()` is INVALID_OPERATION, `restoreContext()` only restores a context it lost
+  whose `webglcontextlost` was prevented and has been fired, the context is lost until the restore's event, and the
+  context's GPU objects are deleted at the loss; its events are queued on the runtime's own timers rather than the
+  `setTimeout` content may have replaced. On a WebGL 1 context and on WebGL 2, through the facade on Performance+ too.
+  The spec-surface gate now reads each method's lost-context answer from the IDL.
+- WebGL: a query the render thread does not answer loses the context instead of inventing an answer. The 18
+  synchronous queries (`getProgramParameter`, `getShaderParameter`, the info logs, `getAttribLocation`,
+  `getUniformLocation`, `getActive*`, `getParameter`, `checkFramebufferStatus`, `readPixels`, `getBufferSubData`,
+  `getUniformBlockIndex`, `clientWaitSync`, `getQueryParameter`, ...) answered a missed deadline, a closed channel or a
+  dropped barrier with a default -- LINK_STATUS false for a program that linked, -1 for a uniform that exists, an empty
+  log -- with `isContextLost()` false, and every later query waited the 10 s deadline out again. Now the share group is
+  lost, as a browser's GPU watchdog loses a hung GPU process's contexts: the render thread is asked for the reset a GPU
+  reset brings (`webglcontextlost`, then `webglcontextrestored` on the main canvas, once it answers again), and until it
+  has run, every context reads as lost and nothing is asked. A lost context -- this way, by a GPU reset, or by
+  `WEBGL_lose_context` -- answers those queries as WebGL has it (null, -1, FRAMEBUFFER_UNSUPPORTED, WAIT_FAILED,
+  INVALID_INDEX; no error), and `getError` answers CONTEXT_LOST_WEBGL once. A refusal from the renderer is still an
+  answer and loses nothing. The wait for room in the render queue now shares the query's deadline: a queue full for
+  more than 8 ms failed the query (and dropped the barrier ahead of it) as if the render thread would never answer.
+- WebGL / Canvas2D: a packet of commands the render thread cannot take loses the share group instead of being
+  skipped. A frame's packet, or a barrier's, that found the render queue full for 8 ms was dropped with a log line:
+  the `bufferData`, `useProgram` or uniform calls in it never ran, and every later draw used state content had not
+  built, with nothing to tell it so. Now the share group is owed a loss, as for a query the render thread does not
+  answer: the reset is asked for, and is offered again until the queue takes it, and the contexts read as lost until
+  it has run. Nothing blocks longer than before.
+- Performance+: a WebGL query the renderer does not answer loses the share group, as it does in the embedded runtime,
+  instead of throwing into content. The host answered such a query TIMED_OUT and the producer threw it out of
+  `getProgramParameter`, `getUniformLocation`, `readPixels` and the rest -- WebGL never throws for that. Now the host
+  asks the render thread for the share group's reset, and the producer reads every context as lost and asks nothing
+  until the host's context state has gone past that loss and recovery; the queries answer a lost context's values.
+  A query the renderer refused (OPERATION_FAILED) is answered with the in-process op's default instead of an
+  exception. The host also waits for room in the render queue within the query's deadline: a queue full for 8 ms was
+  answered as a session that had ended.
+- EGL: a driver that fails a call and records no error (`eglGetError` answering `EGL_SUCCESS`), or answers an error
+  code EGL does not define, no longer aborts the process. khronos-egl unwrapped both -- 39 calls answered a failure with
+  `get_error().unwrap()` -- and with `panic = "abort"` the panic ended the app. The crate is vendored with the fix
+  (`engine/third_party/khronos-egl-patches`): the two are `Error::Unreported` and `Error::Unknown(code)`, reported like any
+  EGL failure; a swap that fails so is a failure of no particular kind, neither a lost context nor a lost surface.
+- Performance+ producer: the brand checks the facades make on every upload (`isArrayBuffer`, `isDataView`,
+  `isSharedArrayBuffer`) answer typed arrays, data views and plain buffers without an exception -- 5 us to 0.02 per check.
+  They told by catching a getter's TypeError, so `isArrayBuffer` / `isDataView` of a typed array always threw (iOS
+  too), and once a SharedArrayBuffer existed, `isSharedArrayBuffer` of every uploaded typed array's plain buffer did.
+  Still exact: a buffer whose prototype was replaced is one, an object made from a buffer's prototype is not.
+- WebGL takes its arguments as a browser does. Every method the specification's IDL defines counts its arguments --
+  a call short of the required ones is the browser's TypeError -- and converts each as the IDL types it before it does
+  anything: `undefined` and `null` are 0, a numeric string its number, a boolean 0 or 1, an object its `valueOf`, a
+  fraction truncated; a BigInt or a Symbol is a TypeError. Fifty methods used to send any argument that was not a
+  number to the op unconverted, where it threw `expected i32`: LayaAir 3.4 passes `viewport(undefined, undefined, w,
+  h)` on every frame, so it threw on the first one and never drew. The rest converted ad hoc, so a string target
+  compared as no target at all. The webgl-spec-surface gate now checks every method's arity and conversions against
+  the IDL.
+- WebGL's list uniforms are refused as the specification refuses them: a list that is not a whole, nonzero number of
+  the uniform's elements is INVALID_VALUE and sets nothing, as is a transposed matrix in WebGL 1. The driver used to
+  drop a short list's remainder and set the rest, and a desktop driver transposed what WebGL 1 refuses. WebGL 2's
+  float and integer vectors and its square matrices honour `srcOffset` and `srcLength`; they ignored them and set
+  the list from its start.
+- OpenHarmony draws text. Its Skia was built without FreeType and without a font manager, so there was no typeface
+  backend at all: no system face was found, no font file content loaded (`loadFont` answered null), every glyph
+  measured zero and drew nothing -- in every game, on every OpenHarmony device. Found by the first conformance run on
+  the HarmonyOS emulator. Skia now parses fonts with the FreeType it bundles and finds the system's faces in
+  `/system/fonts` (skia-bindings patch 0003); the CSS generic keywords name them -- HarmonyOS Sans with its
+  Simplified Chinese cut, Noto Serif, Noto Sans Mono -- since that font manager knows faces by their own names only.
+- WebGL `getParameter` asks the driver only for a parameter whose answer it has room for. Anything it did not
+  recognise was asked as one integer, and content can reach that query with any number through the context's own
+  methods: a parameter whose answer is a list (`COMPRESSED_TEXTURE_FORMATS`, as long as the driver's list of formats)
+  overran the render thread's stack, on every driver; on the HarmonyOS emulator `0xffffffff` took the render thread down
+  inside the driver. Such a parameter now answers null without reaching it, and a test holds every parameter the facade
+  asks for to the shape WebGL gives its answer.
+- WebAudio contexts are created only with what Web Audio allows -- a rate from 3000 to 768000 Hz, and for an
+  OfflineAudioContext 1 to 32 channels -- at the native entry every caller shares, not only in the constructors.
+  Content calling the context's own methods with 2^31 channels had the audio thread allocate a terabyte and abort the
+  process.
+- `FileSystemManager.readCompressedFile` / `readCompressedFileSync` decode brotli in the engine that ships: the
+  decoder sat behind a feature no shipped build enabled, so every call failed with "brotli decompression not
+  available". It is brotli-decompressor, which HTTP content decoding and WOFF2 already link (the `brotli` crate, encoder
+  included, is gone from the tree). The platform's WebAssembly loader takes a brotli-compressed module (`.wasm.br`) the
+  same way; a commercial Cocos 3.x game's Spine runtime is one.
+- Mini-game packages whose files register themselves with the platform's `define(path, factory)` and then
+  `require(path)` load: the factory is registered and runs once, when first required, with `(require, module,
+  exports)` in the platform's order. The engine ran it at once with no arguments (`require is not a function`) -- three
+  of seven commercial packages tried, Cocos Creator and Egret builds among them, stopped at their first screen. AMD's
+  `define(name, deps, factory)` is unchanged; a named factory that returns its value still answers with it.
+- `sharedCanvas` is a global from the start, as in the platform's main context, made when first read and the same
+  canvas the open data context draws to. It existed only once `getOpenDataContext` had been called, and Egret's
+  mini-game adapter sets `sharedCanvas.isCanvas` as it loads: every Egret game stopped there.
+- `require("./sentry/bundle.tracing")` finds `bundle.tracing.js`: a missing extension is appended, not put in place of
+  the last dotted part of the name (which looked for `bundle.js`).
+- `WebAssembly.compileStreaming` and `WebAssembly.instantiateStreaming` work, and no longer abort the process. The
+  engine never registered the handler deno_core dispatches V8's streaming compilation to, and deno_core aborts when
+  there is none: the first `instantiateStreaming(fetch(...))` -- what every Emscripten build calls first, Godot's web
+  export included -- took the whole process down. The handler now takes any Response (a web adapter's), holds it to
+  what the specification asks -- an ok status, an `application/wasm` Content-Type -- and refuses anything else with the
+  call's own TypeError, in the game's isolate and in workers. The handler is registered at runtime, in every runtime
+  the engine makes: deno_core keeps the registration outside the V8 heap, so one made while the engine boots is lost
+  with the startup snapshot. The op-boundary contract now knows deno_core's own ops
+  (the streaming pair is `unsupported` on Performance+, where streaming compilation is WebKit's own).
+- `require()` takes a path that begins with `/` as what the platform defines a specifier to be, a path relative to
+  the requiring module: the leading slashes are empty segments, not a host path. Cocos Creator's mini-game export loads
+  its project bundle as `require("//src/chunks/bundle.js")` from the package root, which the engine refused as an
+  absolute path -- every Cocos game stopped at its loading screen. A Windows drive-letter path is still refused, and a
+  path that climbs out of the package still is. Found by the conformance suite's first Cocos Creator level.
+- An exception the game does not catch no longer closes the game. One thrown by a timer or a microtask ended the
+  engine's event loop, which the host took for the game dying -- a single bug in a single `setTimeout` callback closed
+  the whole game; one thrown by a frame callback, an input listener or an API's callback was only logged. All of them
+  are now reported as a browser and the reference platform report them: logged, handed to the game's `onError`
+  listeners, and the game runs on. `onError`'s listener now receives the reference's argument, an object whose
+  `message` is the error's message with its stack (it was handed the bare string). Workers are unchanged: an
+  uncaught exception there still ends the worker and reaches its owner's `onError`. Found by the conformance suite's
+  real-game probe, whose deliberate throw took its own bundle down before it could report.
+- `createPattern(canvas)` with a WebGL canvas painted nothing: the renderer was named a canvas it copied only when it was
+  2D. It is copied as `drawImage` copies it.
+- A 2D canvas's `drawImage(webglCanvas)` in the same frame packet as that canvas's WebGL draws copied it as it was before
+  them. The render thread runs a packet's Canvas2D batches before its WebGL batches when the two share no canvas, and
+  compared only the 2D batches' destinations; a 2D batch that draws a canvas the WebGL half draws into now keeps issue
+  order.
+- On OpenHarmony, V8 runs interpreted (`--jitless`) where the system will not let the app make memory executable --
+  a HarmonyOS NEXT phone, or Secure Shield mode -- instead of aborting at the first code it compiles: it was never
+  told, and a V8 that is not told does not fall back to its interpreter. The engine asks the system once, before V8
+  starts, the way V8 would use the answer; open-source OpenHarmony and tablets or 2in1 devices granted
+  `ALLOW_WRITABLE_CODE_MEMORY` keep the JIT. Without it WebAssembly is unavailable, and the log says so.
+- On macOS, `setVisualEffectOnCapture` says what the system did. macOS 26 does not let a window back into captures
+  once it has been kept out of them -- after `hidden`, `none` leaves it hidden -- and the call used to succeed all
+  the same; it now fails with "the system keeps this window out of captures once it has been" when that is what the
+  system kept. `none` on a window that was never hidden changes nothing and succeeds, as before.
+- A WebGL image defined without data -- `texImage2D` with no pixels, as render targets are -- takes its own size in
+  GPU memory again on drivers that do not initialize resources themselves. Such an image was zeroed by uploading a
+  buffer of zeros, and Mali keeps a copy of an uploaded image beside it, so each cost twice its size: a Phaser game,
+  whose render targets are all defined so, held 17 MB more GPU memory than on v0.9.19 (Mate 30 Pro). It is now zeroed
+  by a GPU clear; an image the driver cannot render to is still zeroed by an upload.
 - A second Windows Managed session in one process no longer faults in its first WinRT call. C++/WinRT keeps the
   activation factories it has used for the life of the process, and a session leaving its COM apartment -- the
   thread's last hold on COM -- left that cache pointing at factories torn down with it; the next session's
@@ -2622,6 +3100,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   was its DrawingBuffer, and each snapshot attached a texture to it and detached
   it again. Each canvas now has its own temporary. Found by the first run of
   the conformance suite on macOS; the same sequence on any platform reaches it.
+
+### Security
+- `sha2` 0.11.3, for 0.11.2, which was yanked (the Ed25519 verification #943 moved to ed25519-dalek 3 hashes
+  with it).
+- Package signatures are verified with ed25519-dalek 3 on curve25519-dalek 5.1 (RUSTSEC-2026-0620: 4.1.3's AVX-512
+  backend could compute a scalar multiplication on an attacker-chosen point wrongly). Migo's stable builds never
+  selected that backend, which 4.x enabled only under nightly; the upgrade clears the advisory gate and drops six
+  packages (pkcs8, der, spki, const-oid, base64ct, rand_core 0.6) from the graph.
 
 ## v0.9.19 (2026-09-29)
 

@@ -40,6 +40,21 @@ export default class EntryAbility extends UIAbility {
   }
 
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
+    // Which bundled content to run: `aa start ... --ps content <name>`. The page reads it; an absent or
+    // malformed name runs the default.
+    const requested: Object | undefined = want.parameters?.['content'];
+    AppStorage.setOrCreate<string>('migoContent', typeof requested === 'string' ? requested : '');
+    // `--ps log <level>`: the engine's own diagnostics into hilog (tag migo-engine), as MIGO_CAPI_LOG asks.
+    const logLevel: Object | undefined = want.parameters?.['log'];
+    AppStorage.setOrCreate<string>('migoLog', typeof logLevel === 'string' ? logLevel : '');
+    // ArkWeb reads scheme registrations once, when its engine starts, which is when the first Web component is
+    // made: the producer's content scheme is registered here, before the page can make one.
+    if (migohost.performancePlus()) {
+      const registered: number = migohost.registerContentScheme();
+      if (registered !== 0) {
+        hilog.error(DOMAIN, 'migo', 'The producer content scheme was refused: %{public}d', registered);
+      }
+    }
     try {
       this.context.getApplicationContext().setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET);
     } catch (_err) {

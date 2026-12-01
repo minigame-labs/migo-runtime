@@ -7,6 +7,11 @@
 cmake_minimum_required(VERSION 3.5.0)
 project(migo_ohos_host)
 
+# C++17: the content origin's rules use std::filesystem and std::string_view, and run on the gates' host as C++17 too.
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
 # Signed content is the production default. The only opt-in is wired by the
 # explicit Debug build profile below; reject an accidental release/toolchain
 # override instead of silently shipping an unsigned-content host.
@@ -36,7 +41,20 @@ include_directories(
     ${NATIVERENDER_ROOT_PATH}/migo-include
 )
 
-add_library(migohost SHARED napi_init.cpp)
+# content_origin_rules.cpp: the Performance+ content origin's rules, also compiled and run on the gates' own host
+# (scripts/test-ohos-content-origin-rules.sh).
+add_library(migohost SHARED napi_init.cpp host_service_bridge.cpp recorder.cpp key_mapping.cpp content_origin_rules.cpp)
+
+# The product: scripts/build-ohos-host.sh --product external-frames writes migo_product.cmake into the copy it builds,
+# turning the Performance+ host on (content runs in ArkWeb; docs/harmonyos-performance-plus-plan.md). Absent, the host
+# is the embedded product's.
+include(${CMAKE_CURRENT_SOURCE_DIR}/migo_product.cmake OPTIONAL)
+if(MIGO_OHOS_PERFORMANCE_PLUS)
+    target_compile_definitions(migohost PRIVATE MIGO_OHOS_PERFORMANCE_PLUS=1)
+    # The content origin ArkWeb loads the producer and the game from (ArkWeb's NDK, libohweb.so).
+    target_sources(migohost PRIVATE performance_plus_origin.cpp)
+    target_link_libraries(migohost PUBLIC libohweb.so)
+endif()
 
 if(MIGO_OHOS_ALLOW_UNSIGNED_CONTENT)
     target_compile_definitions(migohost PRIVATE MIGO_OHOS_ALLOW_UNSIGNED_CONTENT=1)
@@ -77,6 +95,20 @@ target_link_libraries(migohost PUBLIC
     libace_napi.z.so
     libace_ndk.z.so
     libnative_window.so
+    # Audio playback is OHAudio (the package's link_libraries, build-ohos-sdk.sh): the
+    # host links what the SDK it tests declares, so a library the package needs
+    # cannot go missing here unnoticed (test-ohos-host-contract.sh).
+    libohaudio.so
+    # The host's recorder (recorder.cpp): the system's audio codec, for AAC; and the engine's
+    # createVideoDecoder (the package's link_libraries): the demuxer and the video decoder.
+    libnative_media_acodec.so
+    libnative_media_avsource.so
+    libnative_media_avdemuxer.so
+    libnative_media_vdec.so
+    libnative_media_venc.so
+    libnative_media_avmuxer.so
+    libnative_media_codecbase.so
+    libnative_media_core.so
     libEGL.so
     libGLESv3.so
     libhilog_ndk.z.so

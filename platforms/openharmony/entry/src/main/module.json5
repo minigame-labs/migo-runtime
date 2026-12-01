@@ -10,6 +10,56 @@
     "deliveryWithInstall": true,
     "installationFree": false,
     "pages": "$profile:main_pages",
+    // What the engine itself does on content's behalf: its sockets, HTTP and WebSocket (INTERNET), and the network
+    // type getNetworkType answers (GET_NETWORK_INFO). Both are system_grant: declared, they are granted at install.
+    // Without them every socket the engine opened failed -- the first conformance run's UDP bind answered -1.
+    // The host's own services for content (ets/migo): vibration, the Wi-Fi switch, keeping a game out of
+    // screenshots, the motion sensors (system_grant), and what content's authorize() asks the player for (user_grant, each with the
+    // reason the system shows).
+    "requestPermissions": [
+      { "name": "ohos.permission.INTERNET" },
+      { "name": "ohos.permission.GET_NETWORK_INFO" },
+      { "name": "ohos.permission.VIBRATE" },
+      { "name": "ohos.permission.GET_WIFI_INFO" },
+      { "name": "ohos.permission.PRIVACY_WINDOW" },
+      { "name": "ohos.permission.ACCELEROMETER" },
+      { "name": "ohos.permission.GYROSCOPE" },
+      {
+        "name": "ohos.permission.APPROXIMATELY_LOCATION",
+        "reason": "$string:permission_location_reason",
+        "usedScene": { "abilities": ["EntryAbility"], "when": "inuse" }
+      },
+      {
+        "name": "ohos.permission.LOCATION",
+        "reason": "$string:permission_location_reason",
+        "usedScene": { "abilities": ["EntryAbility"], "when": "inuse" }
+      },
+      {
+        "name": "ohos.permission.MICROPHONE",
+        "reason": "$string:permission_microphone_reason",
+        "usedScene": { "abilities": ["EntryAbility"], "when": "inuse" }
+      },
+      {
+        "name": "ohos.permission.CAMERA",
+        "reason": "$string:permission_camera_reason",
+        "usedScene": { "abilities": ["EntryAbility"], "when": "inuse" }
+      },
+      {
+        "name": "ohos.permission.ACCESS_BLUETOOTH",
+        "reason": "$string:permission_bluetooth_reason",
+        "usedScene": { "abilities": ["EntryAbility"], "when": "inuse" }
+      },
+      {
+        "name": "ohos.permission.READ_CALENDAR",
+        "reason": "$string:permission_calendar_reason",
+        "usedScene": { "abilities": ["EntryAbility"], "when": "inuse" }
+      },
+      {
+        "name": "ohos.permission.WRITE_CALENDAR",
+        "reason": "$string:permission_calendar_reason",
+        "usedScene": { "abilities": ["EntryAbility"], "when": "inuse" }
+      }
+    ],
     "abilities": [
       {
         "name": "EntryAbility",

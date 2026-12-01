@@ -34,6 +34,9 @@ The following components are licensed under the MIT License:
 - indexmap (https://github.com/indexmap-rs/indexmap) - Apache-2.0 OR MIT
 - ttf-parser (https://github.com/harfbuzz/ttf-parser) - MIT OR Apache-2.0
 - rustybuzz (https://github.com/harfbuzz/rustybuzz) - MIT
+- wuff (https://github.com/nicoburns/wuff) - MIT: WOFF / WOFF2 font decoding
+- brotli-decompressor (https://github.com/dropbox/rust-brotli-decompressor) - BSD-3-Clause OR MIT
+- flate2 (https://github.com/rust-lang/flate2-rs) - MIT OR Apache-2.0
 - glow (https://github.com/grovesNL/glow) - MIT OR Apache-2.0 OR Zlib
 - png (https://github.com/image-rs/image-png) - MIT OR Apache-2.0
 - gif (https://github.com/image-rs/image-gif) - MIT OR Apache-2.0
