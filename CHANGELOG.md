@@ -7,6 +7,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## v0.9.21 (2026-12-02)
+
+### Added
+- Image.decode() (HTML's HTMLImageElement.decode): resolved once the image has loaded, an EncodingError when it cannot
+  be drawn -- no source, a failed load, or a src changed before its load finished. Vite-era games await it before
+  drawing an image to a canvas (pixijs/open-games' Kuzushi threw "decode is not a function").
+
+### Fixed
+- Web Audio: a turn's graph changes reach the audio thread in the order the turn made them. connect(), disconnect(),
+  stop(), the context's close/resume/suspend, createBuffer, copyToChannel, an analyser's reads and an InnerAudioContext's
+  load were ops that ran only when polled, after the rest of the JavaScript turn, so their commands went behind every
+  synchronous op of it: a source started before it was connected, and a short one played out unconnected and was dropped
+  before the connect and stop that followed it -- "No context found" on the console and an unhandled
+  "AudioBufferSourceNode N not found". Howler plays every sound that way (OpenFL's Pirate Pig found it), so its short
+  effects were silent. Each now enqueues in the call and only awaits its answer.
+- Web Audio: stop(), connect() and disconnect() on a source that already played out are no error, as the API has them
+  (the audio thread drops a finished source; its NotFound is no longer an unhandled rejection or a console error).
+- Windows: a host process no longer ends abruptly at exit after its output stopped. Skia's HarfBuzz face cache, a C++
+  static destroyed in migo.dll's DLL_PROCESS_DETACH, released DirectWrite font streams whose lock a thread already ended
+  by the exit held, and ntdll terminated the process before the C runtime flushed the host's stdout (the Windows
+  example's last line was lost; exit code 0). migo_engine_destroy now empties Skia's process-wide text caches while the
+  process still runs normally.
+- InnerAudioContext: a scene's sounds load at once. Each local load was charged the largest encoded sound (16 MiB) of
+  the audio queue's 64 MiB before it opened its file, so a fifth load in flight failed as saturated ("audio command
+  queue byte limit exceeded", errCode 10001) -- Cocos Creator preloads every AudioClip a scene names, and its 3D
+  airplane tutorial never left its loading. A load now takes a place in the queue before it opens the file and is
+  charged the file's bytes once their length is known, before they are allocated.
+- fetch / XMLHttpRequest: a response that declares no length -- sent chunked, as a server compressing on the fly
+  sends one -- is charged against the IO byte budget as its body arrives, not 32 MiB up front. Charged the most it may
+  buffer before a byte of it arrived, eight such responses held the whole 256 MiB budget and a game's ninth request in
+  flight failed with "fetch:fail byte limit".
+- TCPSocket.write and UDPSocket.send followed by close() in the same turn send their data: the write ran only when
+  polled, after the turn, and close() -- synchronous -- had taken the socket, so a game's last message was never sent
+  (the peer got nothing). Both, and UDPSocket.connect, are now attempted in the call; a write a stalled peer leaves
+  pending is still the close's to reclaim.
+
 ## v0.9.20 (2026-12-01)
 
 ### Added
