@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## v0.9.22 (2026-12-02)
+
+### Added
+- The player takes `MIGO_PLAYER_TAPS="<seconds>:<x>:<y>,..."`: a click at each point that many seconds into the run,
+  delivered through the host's input ingress as a click on a window is (the mouse stream and one finger), so an offscreen
+  run can get past a title screen that waits for a tap.
+
+### Fixed
+- iOS: an app built with the Apple SDK at its iOS 15 floor loads on iOS 18.4 and later again. Since v0.9.20 the
+  Performance+ host told the page about a resize through `WKWebView.callAsyncJavaScript`, a WebKit Swift-overlay API
+  that, below an iOS 18.4 deployment target, links /usr/lib/swift/libswiftWebKit.dylib; the iOS 18.5 simulator has no
+  such library and dyld refused to start the app ("Library not loaded"). The resize now goes through the Objective-C
+  `evaluateJavaScript` with the update as a JSON literal, as the page's configuration already did, and
+  `scripts/test-apple-webkit-overlay-contract.sh` keeps every overlay-only WebKit API out of the Apple sources.
+
 ## v0.9.21 (2026-12-02)
 
 ### Added
