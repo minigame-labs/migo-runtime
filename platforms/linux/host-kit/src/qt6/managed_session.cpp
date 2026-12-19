@@ -500,6 +500,10 @@ void MigoManagedSession::Impl::finishClose() {
             return;
         }
         session = nullptr;
+        // The view stays in the App's layout until this object goes: shown
+        // again it would attach, through the controller, to the Session just
+        // destroyed.
+        if (surface_host != nullptr) (void)surface_host->retire();
     }
     closed = true;
     closing = false;
@@ -685,6 +689,10 @@ MigoManagedSession::~MigoManagedSession() {
             "MigoManagedSession destroyed before its Session was closed; call close() and wait "
             "for sessionClosed()");
     }
+    // The view borrows the controller this object owns, and the parent widget
+    // that owns the view may live on: it goes first. Left to the parent it
+    // outlived the controller, and its next show or resize read freed memory.
+    delete impl_->view.data();
 }
 
 bool MigoManagedSession::isValid() const noexcept { return impl_->session != nullptr; }

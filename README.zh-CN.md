@@ -54,7 +54,7 @@
 | **iOS** 15.2+ | Swift 包 | WebKit，JIT |
 | **macOS** 11+ | Swift 包 | V8，JIT |
 | **HarmonyOS NEXT / OpenHarmony** | 面向 ArkUI `XComponent` 的 C ABI | V8，手机上解释执行¹ |
-| **Windows** | `migo.dll` + CMake | V8，JIT |
+| **Windows** | `migo.dll` + CMake · Win32 宿主套件 | V8，JIT |
 | **Linux** | `.so` / `.a` + CMake、pkg-config · Qt 6 宿主套件 | V8，JIT |
 
 <sub>各平台均支持 arm64 与 x86_64。¹ HarmonyOS NEXT 手机不允许应用把内存设为可执行，V8 在那里解释执行，WebAssembly 不可用；获得 `ALLOW_WRITABLE_CODE_MEMORY` 权限的平板与 2in1 设备、以及开源 OpenHarmony 保留 JIT。Migo 启动时向系统确认。</sub>

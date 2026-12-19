@@ -578,7 +578,8 @@ std::string producer_device_info() {
  * as iOS's host writes it (MigoPerformancePlusHost.configurationScript). The
  * 64- and 128-bit identities are strings: a JSON number is a double, and a
  * nonce rounded to 53 bits is another session's. */
-std::string producer_config_script(uint16_t port, const uint8_t (&nonce)[16],
+std::string producer_config_script(uint16_t port, const std::string &path,
+                                   const uint8_t (&nonce)[16],
                                    uint64_t generation, uint32_t width,
                                    uint32_t height, float ratio,
                                    const std::string &launch_options) {
@@ -607,7 +608,7 @@ std::string producer_config_script(uint16_t port, const uint8_t (&nonce)[16],
   }
   session += "}";
   return "globalThis.__migoPerformancePlusConfig = {\"frameChannelUrl\":" +
-         json_string("ws://127.0.0.1:" + std::to_string(port) + "/") +
+         json_string("ws://127.0.0.1:" + std::to_string(port) + path) +
          ",\"frameSchemeUrl\":" + json_string(url(migo_pplus::kFramePath)) +
          ",\"syncCallUrl\":" + json_string(url(migo_pplus::kSyncPath)) +
          ",\"serviceUrl\":" + json_string(url(migo_pplus::kServicePath)) +
@@ -671,14 +672,34 @@ void start_producer(MigoSession *session, uint64_t generation, uint32_t width,
     LOGE("migo_session_start_frame_endpoint failed: %{public}d", (int)rc);
     return;
   }
+  /* The endpoint serves only a handshake that names its path: a secret for
+   * the producer's configuration, never for the log. */
+  std::string path;
+  {
+    size_t length = 0;
+    MigoResult sized =
+        migo_session_copy_frame_endpoint_path(session, nullptr, 0, &length);
+    if (sized == MIGO_ERROR_INVALID_ARGUMENT && length > 0) {
+      path.assign(length + 1, '\0');
+      sized = migo_session_copy_frame_endpoint_path(session, &path[0],
+                                                    path.size(), &length);
+      path.resize(length);
+    }
+    if (sized != MIGO_OK) {
+      LOGE("migo_session_copy_frame_endpoint_path failed: %{public}d",
+           (int)sized);
+      (void)migo_session_stop_frame_endpoint(session);
+      return;
+    }
+  }
   migo_pplus::UseSession(migo_pplus::TheOrigin(), session, root);
   std::unique_ptr<std::string> script(new (std::nothrow) std::string());
   if (script == nullptr) {
     LOGE("producer configuration: out of memory");
     return;
   }
-  *script = producer_config_script(port, nonce, generation, width, height,
-                                   ratio, launch_options);
+  *script = producer_config_script(port, path, nonce, generation, width,
+                                   height, ratio, launch_options);
   {
     std::lock_guard<std::mutex> lock(g_host.state_mutex);
     g_host.producer_started = true;

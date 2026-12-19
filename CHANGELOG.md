@@ -7,6 +7,648 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## v0.9.23 (2026-12-20)
+
+### Added
+- C ABI: `migo_engine_content_orientation(engine, content_id, &orientation)` says which way installed content asks
+  to be shown. The engine reads its `game.json` where `migo_session_load_content` would mount it: `deviceOrientation`,
+  and on a desktop build `desktopDeviceOrientation` first. A host asks before it makes the content's surface, holds its
+  window to the answer unless it chose an orientation of its own, and starts the session once the window has turned.
+  The values are `MIGO_ORIENTATION_PORTRAIT`, `_LANDSCAPE`, `_LANDSCAPE_LEFT`, `_LANDSCAPE_RIGHT`, and `_NONE` for
+  content that asks for none. The Linux C host (`tests/c_host/linux`) opens a landscape window for landscape content.
+  Android's SDK already does this itself.
+- A canvas now reads the colours of CSS Color 4's other spaces: `lab()`, `lch()`, `oklab()`, `oklch()` and
+  `color(<space> ...)`. The spaces are srgb, srgb-linear, display-p3, a98-rgb, prophoto-rgb, rec2020, xyz, xyz-d50 and
+  xyz-d65. They work wherever a colour string goes: `fillStyle`, `strokeStyle`, `shadowColor`, `addColorStop` and a
+  page's backdrop. They are drawn as Chromium draws them: converted to sRGB and clipped per component, with no gamut
+  mapping. `fillStyle` reads one back in its own space, as Chromium writes it (`oklch(70% 0.2 305)` reads
+  `oklch(0.7 0.2 305)`). Before, they were not colours, so the assignment was ignored. A js13k 2025 entry threw on
+  `addColorStop(0, "oklch(...)")`. `color-mix()` and relative colours are still not read.
+- Layers under the window canvas's frame: `canvas._presentUnderFrame(order, left, top, width, height, opacity, smooth)`
+  presents an offscreen canvas beneath the frame, seen where the frame's pixels are not opaque -- what a web page shows
+  beneath a canvas with transparent pixels, its background or a canvas it stacked lower -- stacked with the other such
+  layers by `order` (the lowest farthest from the frame). The present composites them after the frame's pixels reach the
+  window with the "under" operator, before the layers over the frame. `SET_LAYER`'s order is signed on the wire: a
+  negative one is under the frame. `canvas._setBackdrop(...colours)` on the window canvas gives the CSS colours a page paints
+  beneath both, lowest first, composited into one opaque colour (`SET_BACKDROP`, 2D opcode 583) the compositor draws
+  without a canvas of its own.
+- A page's canvases presented as layers over the window canvas's frame: `canvas._presentAsLayer(order, left, top, width,
+  height, opacity, smooth)` places an offscreen canvas over a rectangle of the window in the window canvas's pixels, at
+  an opacity, stretched smoothly or by the nearest pixel, lowest `order` first; `canvas._withdrawLayer()` takes it away.
+  The render thread composites each layer's current pixels -- a 2D canvas, or a WebGL drawing buffer premultiplied,
+  straight (`premultipliedAlpha: false`) or opaque -- when the frame is presented, between the drawing buffer's blit and
+  the swap, under the inspector's overlay; the window canvas's own pixels are never drawn into. A frame that paints only
+  a layer, or shows, moves or withdraws one, is presented. Frame-wire opcode 581 (`OP2D_SET_LAYER`) carries the
+  placement. The web adapter presents through it the canvases a page stacks over its first one by CSS -- a title or an
+  interface on a second canvas -- which until now were never shown, because the screen's pixels are the page's and
+  compositing into them would paint over what the page drew.
+- `DOMRectReadOnly`, `DOMRect` and `DOMQuad` (Geometry Interfaces Level 1), beside the `DOMMatrix` and `DOMPoint` the 2D
+  context already answers with, and DOMMatrix's legacy alias `WebKitCSSMatrix`. A rectangle's `top`, `right`, `bottom` and
+  `left` come from its origin and a size that may be negative, infinite or NaN; `fromRect`, `toJSON` and the WebIDL
+  conversions are the specification's, and a quad has its own four `DOMPoint`s, `fromRect`, `fromQuad` and `getBounds()`.
+  There was no `DOMRect`: a library that builds one to compare an element's box against, or asks
+  `getBoundingClientRect() instanceof DOMRect`, threw, and the web adapter had to answer an element's box with a plain object.
+- An `onError` listener is handed the thrown value as well as the message: for an exception content threw or reported
+  (a timer, a microtask, a frame callback, an input listener, `reportError(e)`) the argument is `{ message, error }`, `error`
+  being the value itself -- an Error with its own properties, a string, a number, whatever was thrown. A rejection's
+  report has no thrown value and carries `{ message }` alone, as before. The web adapter makes the window's `error`
+  event of it (`ErrorEvent.error`, `onerror`'s fifth argument) and a page's `window.onerror` hears every uncaught
+  failure, which js13k games and error trackers set up first.
+- `WEBGL_compressed_texture_s3tc` and `WEBGL_compressed_texture_s3tc_srgb`, where the driver has the formats
+  (`GL_EXT_texture_compression_s3tc`, or DXT1, DXT3 and DXT5 under ANGLE's names, as Chromium decides it; the sRGB twins
+  from `GL_EXT_texture_compression_s3tc_srgb` or a desktop GL's `GL_EXT_texture_sRGB`; GPU capability bits 12 and 13):
+  DXT1, DXT3 and DXT5 blocks reach the driver as they are, with the extension's own size rule on top of ES 3.0's (a width and
+  height that are multiples of 4, or at a higher level 1 or 2 where the level's base is: INVALID_OPERATION) and
+  `COMPRESSED_TEXTURE_FORMATS` listing them. A Unity desktop build's DXT textures were decompressed to RGBA by the
+  game on the CPU -- "RGBA Compressed DXT5|BC3 ... is not supported, decompressing texture" -- because the extension was
+  never offered, at four to eight times the video memory and a CPU cost per texture; Chromium offers it. Desktop drivers
+  and Mesa have the formats, most phones' GL ES drivers do not (their games keep the ETC2 and ASTC paths).
+- The platform's error code enumeration is on the namespace: `migo.error`, fifty names (`GameRecorder_StartWhileAlreadyStartRecording`
+  is 22143, `Render_ImageLoadFailed` 13033, `OK` 0). The game recorder's reference examples compare a failure's code with
+  those names, and a namespace without the object stopped the example in the handler that was to deal with the failure.
+  The recorder's twenty are the reference's error table; a test drives the recorder's own refusals and reads their codes
+  back through the names.
+- Web Audio's interface hierarchy is a browser's. `BaseAudioContext`, `AudioScheduledSourceNode` and
+  `AudioProcessingEvent` are globals. AudioBufferSourceNode, ConstantSourceNode and OscillatorNode are
+  AudioScheduledSourceNodes, whose prototype has `start`, `stop` and `onended`; each of the three had its own copy.
+  `BaseAudioContext`, `AudioScheduledSourceNode` and `AudioNode` are interfaces only, and constructing one throws
+  "Illegal constructor" (a bare AudioNode was made, with no native node behind it). Content can construct an
+  `AudioProcessingEvent`, with every member of its dictionary required.
+- An antialiased WebGL drawing buffer: a context that asks for `antialias` is given a four-sample buffer, as Chromium
+  gives one, where the renderer can multisample it (ES 3.0, and desktop GL 3.0; GPU capability bit 11), and
+  `getContextAttributes().antialias`, `SAMPLES` and `SAMPLE_BUFFERS` say so. It was declined everywhere, so the edges of
+  every 3D game and of every polygon a 2D engine draws through WebGL were stair-stepped where the platform smooths them.
+  Content draws into a multisampled framebuffer whose samples are resolved into the buffer's colour texture before
+  anything reads it -- the present, `readPixels`, `copyTexImage2D` and the sub copies, a WebGL canvas used as an image
+  source, a recording -- so what is read is what is shown. Where the driver offers `EXT_multisampled_render_to_texture`
+  (every tiler: Mali, Adreno, PowerVR, Apple) the driver resolves them as it writes the tiles out, as Chromium has a
+  tiler do, and the buffer allocates what a single-sampled one does; elsewhere a multisampled renderbuffer of its own is
+  blitted into the texture. A blit into the antialiased default framebuffer, or out of it into another
+  rectangle, is INVALID_OPERATION, as ES 3.0 has it for a multisampled framebuffer. The screen canvas's antialiased
+  buffer is never bypassed: the window surface is single-sampled. `antialias` defaults false, as the platform's
+  `getContext` has it (WebGL's own default is true): content that does not ask does not pay four times the colour and
+  depth memory and a resolve per frame.
+- The WebGL object interfaces as globals: `WebGLObject` and the eleven it is the base of (`WebGLBuffer`,
+  `WebGLFramebuffer`, `WebGLProgram`, `WebGLRenderbuffer`, `WebGLShader`, `WebGLTexture`, `WebGLQuery`,
+  `WebGLSampler`, `WebGLSync`, `WebGLTransformFeedback`, `WebGLVertexArrayObject`), `WebGLUniformLocation`,
+  `WebGLActiveInfo` and `WebGLShaderPrecisionFormat`, shaped as Chromium's: no constructor content can call
+  ("Illegal constructor"), each prototype tagged with its name. The objects a context hands out are instances of them,
+  so `instanceof` tells them apart. Emscripten's `glGetFramebufferAttachmentParameteriv` asks
+  `result instanceof WebGLRenderbuffer`, and threw a ReferenceError ("WebGLRenderbuffer is not defined") where the
+  global was missing. An active info's and a precision format's values are now prototype getters, as in a browser, so
+  the object has nothing of its own (`Object.keys` is empty, JSON makes `{}`). OES_vertex_array_object's vertex arrays
+  are `WebGLVertexArrayObjectOES`, which has no global. The facade knows its objects by a private brand: an object with
+  the same fields is not one, and one whose prototype was changed still is. The objects lose the read-only `id` a
+  browser's do not have, which made content's own `object.id = n` a TypeError in strict code.
+- Web Audio `AudioNode.connect(AudioParam[, output])` and `disconnect(AudioParam[, output])`: a node's output, down-mixed
+  to mono, is added to the param's value frame by frame and the sum clamped to its range (k-rate params take the
+  quantum's first frame). An LFO into a gain or a frequency, and the control signals Tone.js routes through a
+  ConstantSourceNode into params, threw a TypeError ("destination must be an AudioNode"). A listener's params are a
+  NotSupportedError: the graph takes the listener's pose before any node renders.
+- SVG images: an `Image`, a `createImageBitmap` or a package image of type `image/svg+xml` (or one that begins with an
+  `<svg>` or an XML prolog) is drawn, where it was a broken image. Its natural size is Chromium's (the root's `width`
+  and `height` in pixels, else the `viewBox`'s ratio at a 300 x 150 default), and the document is laid out in a viewport
+  of that size; a resize (`resizeWidth`/`resizeHeight`) draws the vector at that size instead of stretching pixels. usvg parses (CSS, `use`/`symbol`, markers, text laid out with the system's
+  fonts), and Skia draws the tree: groups as layers with opacity, blend mode, clip paths and masks, gradients and
+  patterns, embedded `data:` images, and every filter primitive as a Skia image filter in its
+  `color-interpolation-filters` space, with subregions defaulting to their inputs' union as Chromium resolves them. 54
+  documents drawn by Chromium are the test's reference. Nothing outside the document is read. pixijs/open-games'
+  Kuzushi draws its 171 textures from SVG (72 with `feTurbulence`, up to 2592 x 1728): 3.2 s on one desktop core in a
+  release build. Android arm64 `libmigo.so` +1.0 MB (`.text` +618 KB).
+  `drawImage` draws an SVG image as Chromium does: its drawing at the size it is drawn at, not its raster stretched (a
+  10 x 10 icon drawn at 100 x 100 has an edge one pixel wide, not ten), the source rectangle cut from it and clipped to
+  the destination, composited as one image with `globalAlpha`, the composite operation and the shadow. The decoder
+  records the drawing as a Skia picture beside the raster and the renderer plays it. What Chromium makes a raster of
+  is one here too: a `createImageBitmap` of the image (a texture of its own at its natural size, or drawn at the size
+  asked for), a pattern of it, a WebGL texture.
+- `createImageBitmap(imageData[, sx, sy, sw, sh][, options])`: a bitmap of an ImageData's pixels as they are when the
+  call is made (what the page writes to it afterwards is not the bitmap's), through the same steps as an image's --
+  the part, transparent past the ImageData's edge, the size, `resizeQuality`, `imageOrientation`, `premultiplyAlpha`
+  -- display-p3 pixels converted to sRGB as `putImageData` converts them. It was a TypeError. A detached ImageData is
+  an InvalidStateError.
+- `createImageBitmap(canvas[, sx, sy, sw, sh][, options])` of a 2D or WebGL canvas, an OffscreenCanvas among them: its
+  bitmap as it is when the call is made (what is drawn on it afterwards is not the bitmap's), through the same steps.
+  Only the part the source rectangle covers is read back, so a tile cut from a large canvas reads the tile. A canvas
+  that never had a context is transparent, and one of no width or height is an InvalidStateError. It was a TypeError.
+- Web Audio `AudioContext.createMediaElementSource(element)` and `new MediaElementAudioSourceNode(context,
+  { mediaElement })`: from the node's making on, the element's sound is heard through the node, in its context's graph,
+  and no longer directly, while the element plays as it did (its clock, its events, its volume). An element is an
+  `InnerAudioContext`, or one that gives its InnerAudioContext under `Symbol.for("migo.innerAudioContext")` -- the web
+  adapter's `Audio`. The audio thread puts the player's quantum into the node's tap instead of onto the device, and the
+  node's context takes it in the same device quantum; a context at another rate takes it through the sinc converter an
+  AudioBufferSourceNode uses for a buffer of another rate. An element is routed once (InvalidStateError after), only
+  into an AudioContext (TypeError for an OfflineAudioContext). Op 341 `op_audio_create_media_element_source`. KAPLAY's
+  music plays through one and threw "createMediaElementSource is not a function"; Construct 3's music does too.
+- Web Audio `AudioContext.getOutputTimestamp()`: `{ contextTime, performanceTime }`, the frame the device is presenting
+  (`outputLatency` behind `currentTime`) and when, on `performance.now()`'s clock; held where it was while the context
+  is suspended or the app hidden, zeros before a first frame. An offline context has none.
+- Web Audio `AudioParam.cancelAndHoldAtTime(cancelTime)`: the timeline as it is up to the time and its value there from
+  then on, as the specification's steps have it -- a ramp running then ends there with the value it had, a
+  `setTarget` is held where it got to, a value curve running then is cut there and sampled as before (not over a
+  shorter duration), and every later event is removed. Op 339 `op_audio_param_cancel_and_hold`; refused times are the
+  ones `cancelScheduledValues` refuses.
+- `globalThis[Symbol.for("migo.evaluateScript")](source, url)`: a classic script run as HTML runs one -- compiled as a
+  Script in the realm, so its top-level `let`, `const` and `class` join the global lexical scope every later script
+  sees, which an indirect eval cannot give. The web adapter runs a page's `<script src>` through it (LittleJS's own
+  examples declare their settings as top-level consts in one script and read them in the next). Keyed by a registered
+  Symbol, so no name is added to the global object; it can do nothing `eval` cannot.
+- SIGTERM ends the player's run as its time running out does: the frame on screen is written to `MIGO_PLAYER_PNG` and
+  the session shut down (a SIGTERM while it ends, as `timeout` forwards one, changes nothing). A runner that stops the
+  player at its verdict gets the frame the verdict was given on; SIGTERM's default action lost it with the process.
+- The player takes `MIGO_PLAYER_KEYS="<seconds>:<code>[:<key>],..."` beside `MIGO_PLAYER_TAPS`: each key pressed and
+  released that many seconds into the run, through the host's input ingress as a keyboard reports it (keydown, keyup;
+  the `key` derived from the `code` as a US keyboard gives it unless stated), so a run can start a game that waits for a
+  key -- pac-man's "Press N to start".
+- The player takes `MIGO_PLAYER_INPUT=<file>`: a script of contact (down, move, up) and key (keydown, keyup, with
+  repeats and modifiers) events timed from the moment the game reports ready, each delivered on its own through the
+  host's input ingress -- what a bundle whose assertions are timed against its input needs, as the Apple conformance
+  host's `inject.json` gives it; and `MIGO_PLAYER_SIZE=<width>x<height>` for the surface's extent (720x1280 by default),
+  so such a bundle runs at the window its points were written for.
+- Web Audio: `StereoPannerNode` -- `context.createStereoPanner()` and `new StereoPannerNode(context, { pan })` --
+  equal-power panning by `pan`, an a-rate AudioParam in [-1, 1], on the audio thread (the spec's stereo-input rules: the
+  channel panned away from is folded into the near one). LittleJS makes one per sound and threw "StereoPannerNode is
+  not defined" on the first; Phaser 3 routes through one when the context has `createStereoPanner`.
+
+### Changed
+- Android: a game starts in the orientation its own `game.json` asks for. The engine reads `deviceOrientation` from the
+  installed package, and the SDK holds the activity to it before the session starts, as it already did for a host's
+  `RuntimeConfig.startupOrientation`, which still wins. Before this, a landscape game began on an upright screen
+  unless its host had parsed the game's manifest itself, and the size the game laid out for at startup was the wrong
+  one. The values follow the platform's reference: `landscape` has the home key on the right and turns between the two
+  landscapes unless the user has locked rotation; `landscapeLeft` has it on the left; `landscapeRight` on the right;
+  `portrait` does not turn. A game that asks for nothing keeps the activity's own orientation. A host whose activity is
+  locked to portrait now sees a landscape game turn it.
+- A WebGL context's drawing buffer has no alpha channel unless the context asks for one, as the platform's
+  `getContext` has it (`alpha` defaults false; WebGL's own default is true): what a context leaves in it is shown, read
+  and used as an image with an alpha of 1, and `getContextAttributes().alpha` and `ALPHA_BITS` say so. Content that
+  composites a transparent canvas over what is beneath it asks for `alpha`, as a game on the platform does to draw its
+  screen over a video. The web adapter's canvases ask for it, as a browser's do.
+- A `texImage2D` of a 2D canvas no longer keeps a frame's Canvas2D and WebGL work in issue order. The render thread runs
+  a frame's 2D drawing before its WebGL work, so as to switch contexts once per canvas instead of once per draw. A
+  canvas upload used to undo that, because the upload has to see the canvas as it was where it was issued. Now the 2D
+  phase captures the canvas at that point and the upload reads the capture. A canvas holding one label lends the text
+  cache's picture of it instead of being captured. A frame's captures may hold 32 MiB; past that the frame runs in
+  issue order as before. 40 repeated labels drawn and uploaded on one canvas took 40.5 ms a frame on the Linux player,
+  and now take 11.0 ms.
+- `clientWaitSync` and a fence's SYNC_STATUS no longer ask the render thread. They answer from the fences the render
+  thread has found signalled, which it polls at each frame tick before it signals the frame, as a browser answers from
+  status its GPU process sends. Asking was a synchronous round trip queued behind every command still to run, and
+  content polls a fence in the frame after the one that made it, while the render thread is still running that frame:
+  a Unity WebGL build on a Mate 30 spent 2.7 ms of every frame, up to 28 ms of one, waiting for those answers. A fence
+  is now seen signalled a frame or two after the GPU passes it, and a status read in a task holds for the rest of the
+  task, as WebGL 2 requires. A fence made by a runtime that a restart replaced, by a context that was destroyed, or in a
+  share group that was lost is deleted, rather than kept and polled.
+
+### Fixed
+- The player (`engine/tools/player`) decides whether a bundle is landscape by the rule `migo_engine_content_orientation`
+  answers hosts with: a `desktopDeviceOrientation` the reference does not have is as if it were not given, and
+  `deviceOrientation` decides. The player read it as given, and opened an upright window for a bundle whose
+  `deviceOrientation` asks for landscape. It had its own copy of the rule; it now calls the platform's.
+- Android: Migo's threads keep their names in `top -H`, Perfetto and ANR traces. A thread that made a JNI call was
+  attached to the VM without a name, and ART renamed it `Thread-<n>`, so the session thread and the render thread
+  showed as `Thread-3` and `Thread-4` and a profile could not say which one was busy. They now attach under their own
+  names (`Migo-Main-<id>`, `Migo-RenderThread`).
+- A frame rate a game asks for while the render thread is busy takes effect. `setPreferredFramesPerSecond` is sent
+  once, and the command carrying it was dropped when the render queue was full, as if it were repeated every frame; a
+  game that asked for 30 fps during a shader compile kept running at the old rate and nothing said so. It now waits for
+  room as other state changes do.
+- Performance+: a synchronous request (`readPixels`, `measureText`, `loadFont`, `isPointInPath`, a buffer read) made
+  while the render thread is behind is answered. It gave up after 8 ms of a full render queue and answered that the
+  session had ended. It now waits for room within the request's own deadline, answers that the deadline passed when
+  the queue stays full past it, and says the session ended only when the render thread is gone.
+- Drawing waits for a render thread that is behind instead of losing every WebGL context. A frame's packet of GL and
+  Canvas2D commands, or the barrier sent ahead of a read, `measureText`, `gl.flush()` or a canvas's destruction, gave up
+  when the render queue had been full for 8 ms. The commands in it never ran, so the share group was lost and
+  `webglcontextlost` fired, on a game that was only busy: one shader compile, texture upload or context creation can
+  keep the queue full that long on a phone. A packet now waits as long as a query waits for its answer, the command
+  deadline, and is given up on only when the render thread takes nothing for all of it. A canvas's synchronous call
+  (the screen's size, a canvas's destruction) also waits for room within its own deadline, not 8 ms.
+- A page that first uses many offscreen canvases in one frame draws them. A canvas's registration went through the
+  send that drops a command when the render queue is full, and its 2D context through the draw path, which gave up after
+  8 ms; nothing sent either again. migo-bench's multicanvas-240 first uses 240 canvases while the render thread makes
+  each one's contexts (~12 ms on a Mate 30), and its first frame threw "send register_offscreen failed": the screen
+  stayed black. Both now wait for room, as the answer they used to wait for made them.
+- `migo.getPerformance().now()` no longer runs back when the host's wall clock is set back. It read the system clock;
+  it is now the wall clock at the time origin plus the monotonic time since, as the platform's own native performance
+  clock is, and as the Performance+ lane's `timeOrigin + now()` already was.
+- A network listener added before a C ABI host's first network report now hears that report and every later change.
+  `onNetworkStatusChange` and `onNetworkWeakChange` refused to start monitoring until the host had reported once, so a
+  game that listened at startup, before an asynchronous system query answered, was never told of any change. Listening
+  on a host that offers no network monitoring is also no longer an error on content's console: the listener is kept and
+  hears nothing, since the API has no fail callback. A host that has the service and fails to start it is logged as a
+  warning.
+- A subpackage whose entry throws is loaded: `loadSubpackage` answers `ok`, and the error goes where an uncaught
+  exception goes (onError and the log). The platform evaluates a downloaded subpackage's entry as a script file and
+  answers `ok`; `fail` is for a download that failed. Migo answered `fail` with the entry's error. A Cocos Creator 2.4
+  game whose bundles require each other's modules as they load failed to load them and never drew; it now reaches its
+  scene, as on the platform and in Chromium. The package counts as loaded, so a second load does not run the entry
+  again. An entry file that is not there still fails the load.
+- A font family that `loadFont` loaded matches in any ASCII case, as CSS Fonts 4 matches family names.
+  `loadFont("DINCond-Light.ttf")` answers `dincond-light` but registered the face only as `DINCond-Light`, and Skia's
+  provider finds a family by its exact bytes. A label set to the family `loadFont` answered was drawn in the fallback
+  face; a Cocos Creator 2.4 game's score labels were. A face loaded under another case of a family now joins that
+  family's style set (#1166).
+- A canvas, an OffscreenCanvas, a 2D context, a gradient, a pattern, an image and an ImageBitmap show content no field of
+  their own: `Object.keys` is empty, a `for...in` loop meets none of the engine's `_` fields, and `JSON.stringify`
+  writes `{}`, as for a browser's. The engine's fields were enumerable, and a 2D context's `_canvas` led back to its
+  canvas. A game that deep-copied a record holding a canvas with `JSON.parse(JSON.stringify(...))` threw "Converting
+  circular structure to JSON". The helper WebGL contexts used for this is now shared by these objects
+  (`base/08_instance_fields.js`).
+- `canvas.getContext` and `toDataURL` convert their type as WebIDL converts a DOMString. ``canvas.getContext`2d` `` is
+  a tagged template, a common js13k shorthand; it passes the template's strings array, which is "2d". `getContext` now
+  returns the context for it; before, it returned null. `toDataURL` now encodes a JPEG for ``toDataURL`image/jpeg` ``;
+  before, it gave a PNG. The image type is matched case-insensitively and no longer trimmed: `" image/jpeg"` gives a
+  PNG, as in a browser.
+- `EXT_color_buffer_half_float` has its interface's constants (`RGBA16F_EXT`, `RGB16F_EXT`,
+  `FRAMEBUFFER_ATTACHMENT_COMPONENT_TYPE_EXT`, `UNSIGNED_NORMALIZED_EXT`) in a WebGL 2 context as in WebGL 1. It was an
+  empty object there, so a page that queried `ext.FRAMEBUFFER_ATTACHMENT_COMPONENT_TYPE_EXT` asked with `undefined` and
+  got INVALID_ENUM.
+- A shader WebGL refuses fails to compile on a driver that is not a browser's, as it does in a browser: a GLSL ES 3.00
+  shader in a WebGL 1 context, or one whose `#version 300 es` is not on its first line; a token longer than 256
+  characters (1024 in a WebGL 2 context); an identifier starting with `webgl_` or `_webgl_`; a `while` or `do` loop in a
+  GLSL ES 1.00 shader; a structure nested more than four deep; a desktop GLSL built-in such as `gl_Color` or
+  `gl_ProjectionMatrix`. The driver compiles
+  a source that fails with the reason, so its compile status, info log and link status say so. The context's record
+  (`WEBGL_CONTEXT`, opcode 73) says which WebGL it is (bit 64). An ANGLE WebGL context's translator judges these itself.
+- `OffscreenCanvas.transferToImageBitmap()` on a WebGL canvas gives the canvas a new drawing buffer -- colour, depth
+  and stencil at their initial values, whatever `preserveDrawingBuffer` asked -- as WebGL specifies: the renderer owes
+  that clear (`CLEAR_DRAWING_BUFFER`, 2D opcode 582) and makes it before the next command or read that would see the old
+  buffer. The bitmap it returns, a copy only the renderer holds, now uploads as a WebGL texture: an upload naming an
+  image the decoded-image cache does not hold looks in the renderer's image store under that id, where it used to
+  upload nothing and leave the texture black (the Khronos suite's offscreencanvas-transfer-image-bitmap, both versions).
+- A WebGL shader that reads a global constant of a structure type is given to a driver other than ANGLE with each read
+  written as the constant's value, as a browser's translator folds it. Mali's compiler (r34p0, a Mali-G76) refused,
+  with an empty log, a shader reading one in two places: CesiumJS's ellipsoid shaders return `czm_emptyRaySegment` on
+  three paths, and the globe, the viewer and a GeoJSON page drew nothing on a Mate 30. A constant whose name, or a name
+  its value reads, is declared again anywhere in the shader is left as it is.
+- A canvas presented as a layer (`_presentAsLayer`) is held by the runtime until it is withdrawn. One the page made,
+  presented and kept no reference to was collected at the first collection, its finalizer destroying the canvas and its
+  layer, so a title drawn on such a canvas disappeared seconds in, as soon as a frame loop made garbage.
+- A WebGL layer whose context did not ask for `preserveDrawingBuffer` is cleared once a frame has presented it, as the
+  window canvas is (WebGL 1.0 section 2.2): a layer drawn without a clear of its own kept the frame before under what it
+  drew. The frame that first shows a canvas as a layer presents it too, so one drawn while the page's script loaded is
+  cleared after its first composite (the Khronos suite's buffer-offscreen-test, buffer-preserve-test,
+  angle-instanced-arrays, webgl-multi-draw and webgl-multi-draw-instanced-base-vertex-base-instance, with the web
+  adapter presenting a page's canvases as layers).
+- A page's read of such a canvas after a present -- `drawImage(canvas)`, `createPattern(canvas)`, a snapshot of it --
+  finds the cleared buffer, as `readPixels` did: it took the copy drawn from before the present (the Khronos suite's
+  context-attribute-preserve-drawing-buffer). A layer cleared so keeps showing the frame it presented until the page
+  draws into it again, as a browser shows a canvas it composited.
+- WebGL, from the Khronos conformance suite (`migo-conformance/cts`, run on the Linux player): the constants are on both interface
+  objects, per version and read-only (WebGL 1's 297 on `WebGLRenderingContext`, all 553 on `WebGL2RenderingContext`), and the
+  context's own fields are no longer enumerable; `bufferData` takes a size through ToNumber, a buffer source (a
+  SharedArrayBuffer too) or nothing else, and `bufferSubData` only a buffer source; a negative or oversized
+  `vertexAttribPointer` offset is INVALID_VALUE and no longer wraps; a draw with an enabled attribute array that has no
+  buffer, or whose stencil faces disagree on reference and masks, is INVALID_OPERATION; a uniform location is only good for
+  the context, program and link it came from, and `getActiveAttrib`/`getActiveUniform` refuse an index past the count; a link
+  with two attributes bound to one location fails; an ANGLE instanced draw needs an enabled divisor-0 array at a location the
+  program consumes, and a draw of no indices or no instances reads nothing past the index buffer's end; the
+  `UNMASKED_VENDOR_WEBGL` and `UNMASKED_RENDERER_WEBGL` enums are INVALID_ENUM until `WEBGL_debug_renderer_info` is enabled;
+  with `WEBGL_draw_buffers` one image at two colour attachments is FRAMEBUFFER_UNSUPPORTED; and assigning a WebGL canvas the
+  size it has no longer clears its drawing buffer (a 2D canvas still resets, as `canvas.width = canvas.width` always did).
+- WebGL, the same suite's later passes (2005 of 2102 pages, up from 1821 of 2121 on the first full pass; of the rest,
+  58 need a shader front end the engine does not have, 18 are the machine's and 13 by design): a **draw** is judged against what its program declares -- a sampler
+  whose texture is of another type (integer, unsigned, depth, shadow), two targets at one unit, a texture the draw also
+  renders to (a feedback loop, through any attachment point), an attribute whose pointer or current value is of another
+  type than the shader's, and an active uniform block whose binding point has no buffer large enough are INVALID_OPERATION; a
+  texture that is incomplete is neither, it samples as the defaults. The link answers the program's samplers, attribute kinds
+  and block sizes once, so a draw asks the driver nothing. **Uniform** calls are judged against the declared type
+  (`uniform1i` on a `vec2` is INVALID_OPERATION), `getUniformLocation` makes a new object per call and finds nothing past 32
+  bits, and `getUniformIndices` names an array by its first element. **WebGL 2** judges transform feedback as a state machine
+  (begin, pause, resume, end, the buffers a draw writes, one bound at two points), refuses a link that failed, takes an
+  attachment query's INVALID_OPERATION for an empty attachment, and keeps FRAMEBUFFER_INCOMPLETE_DIMENSIONS; WebGL 1 has
+  depth, stencil and depth-stencil as three attachment points (two of them are FRAMEBUFFER_UNSUPPORTED), clamps `blendColor` as
+  it stores it, and `WEBGL_draw_buffers` gives the driver's attachment points. **Uploads**: `texImage2D`/`texSubImage2D` pick
+  their overload by argument count before converting, a compressed upload is judged by its own rules before the size
+  ceiling, a video element with no frame is INVALID_VALUE, `copyTexImage2D` takes RGB16F, RGB32F and the three-component
+  integer formats and zero-fills what lies outside the read framebuffer, `UNPACK_PREMULTIPLY_ALPHA_WEBGL` multiplies the
+  colour of the two packed RGBA types, and `readPixels` leaves the bytes of pixels off the framebuffer as they were and
+  refuses a `dstOffset` past the view. `clear` and `clearBuffer*` refuse an integer buffer they are not the clear of,
+  `blitFramebuffer` refuses a rectangle wider than 32 bits hold, and `delete*`/`clientWaitSync` refuse another context's
+  object. The engine's own read of a drawing buffer (`toDataURL`, a canvas as a texture) runs on its own pack state, and the
+  render thread has a 32 MiB stack, so a deeply nested shader is a compile error and not an abort.
+- `getAppBaseInfo().version` and `getSystemInfo*().version` are the platform's client version the runtime claims, `8.0.68`
+  -- the newest client version any API page in the reference names, measured with the library level
+  (`client_level` in `contracts/runtime/minigame-api.json`, which `scripts/fetch-minigame-api-reference.py` writes and a
+  test holds to the constant) -- not the runtime's own number. `0.9.x` read to content as a client older than any that
+  shipped, for the reason `SDKVersion` is not the runtime's number either: a Unity or Tuanjie WebGL 2 mini-game export
+  asks an Android client for 8.0.19 and showed "the client is too old" and never started, and every other launcher that
+  gates on the client version took the code path of an ancient one. The runtime's own version stays `PCKernelVersion` on
+  a desktop.
+- `getSetting` and `openSetting` answer `withSubscriptions: true` with a `subscriptionsSetting` -- the reference's example
+  reads `res.subscriptionsSetting` -- and without it, as before, have none. Nothing here can deliver a subscription
+  message, so what it says is that the switch is off and no template is accepted:
+  `{ mainSwitch: false, itemSettings: {} }`.
+- `getOfficialComponentsInfo` has its three objects on a host that shows no official component: `notificationComponentInfo`
+  (not shown, a zero rectangle), `rewardsComponentInfo` (nothing to receive) and `challengeRewardsComponentInfo`, with what
+  a host reports laid over them. It answered `{}`, and the reference's example reads
+  `info.notificationComponentInfo.isVisible` straight away.
+- A failing synchronous file call throws an `Error`, as the platform's does -- its message `<api>:fail <why>`, the
+  failure's code as `errno` -- and not a plain object: `e instanceof Error`, `String(e)` and `e.stack` work on it, and an
+  uncaught one no longer reads "[object Object]". `errMsg` and `errCode` stay on it.
+- `createImage` and `createCanvas` can be called with `new`, as the platform's are: a Flappy Bird tutorial makes its
+  images with `new <namespace>.createImage()`, and they were arrow functions, which are not constructors ("is not a
+  constructor" stopped such a game before its first frame). A function that returns an object gives that object back
+  from `new`, so a plain call and a call with `new` make the same image or canvas.
+- A script that has bytes which are not UTF-8 loads through `require`: a byte that is not UTF-8 becomes U+FFFD, as a
+  browser decodes a script and as Node's `readFileSync(file, "utf8")` reads one. A library whose comment was saved in
+  GBK (a Spine runtime's, in a LayaAir game) stopped the whole game at load with "require: not UTF-8"; now the comment
+  is read as noise and the code around it runs. An ES module loaded by `import` is read the same way.
+- A canvas's `offsetWidth`, `offsetHeight`, `clientWidth` and `clientHeight` can be assigned, as the platform's canvas has
+  them (its library gives `offsetTop`, `offsetLeft`, `offsetWidth` and `offsetHeight` as properties of the canvas itself,
+  and it has no `client*`), and `offsetLeft`/`offsetTop` exist (0). They were getters only, so an adapter that sets them
+  in strict code (`canvas.offsetWidth = innerWidth`, as SeinJS's mini-game adapter does) stopped with "Cannot set
+  property offsetWidth of #<Canvas> which has only a getter" before its first frame. An assignment gives the canvas the
+  value as a property of its own; until then it reports the size it draws at.
+- A `game.json` written with a UTF-8 byte order mark is read as the platform's tools read it. The developer tool's JSON
+  reader strips the mark, so a package an editor saved with one runs there; the engine parsed the bytes as they were,
+  `serde_json` rejected the mark, and the mount was refused ("the game did not start: game.json: not valid JSON:
+  expected value at line 1 column 1"). A mark at the start is dropped; one anywhere else is still not JSON.
+- `createGameBanner` and `createGameIcon` objects have `load()` and `onClose`/`offClose`, as the platform's library
+  builds them (one shape for the portal, the banner and the icon). They had neither, and a game that asked its icon
+  ad to load (`iconAd.load().then(...)`) stopped with "this.iconAd.load is not a function" before it drew a frame.
+  `load()` asks the host's ad when there is one and otherwise answers with the `load` event, as an interstitial's does;
+  after `destroy()` it rejects.
+- A screen that a feature probe's antialiased WebGL context was let go from shows what its 2D context draws. The web
+  adapter hands the screen to the first canvas a loaded page makes; PixiJS 8 makes one to check for WebGL, with a
+  browser's `antialias`, and loses it, and the adapter lets that context go (`_releaseLostContext`) and composites the
+  page's own canvases on the screen through a 2D context. The renderer was never told: the drawing buffer stayed the
+  released context's, multisampled, and every present resolved that never-drawn buffer over what the 2D context had
+  drawn, so the screen was black (pixijs/open-games Kuzushi, from the antialiased drawing buffer on). A canvas that takes
+  a 2D context now gives its drawing buffer back the format it has before any context declares one, single-sampled.
+- `getSystemInfo` answers before it returns, as the platform's reference has it ("an asynchronous call's form, but it
+  answers synchronously") and its library makes it, of `getSystemInfoSync`: `success` and `complete` run inside the
+  call, and a call without callbacks gets a Promise already resolved. It answered in a microtask, and a game that read
+  what its `success` stored on the line after asking read nothing: one game's constructor asked, read
+  `systemInfo.model`, threw and never started. `getSystemInfoAsync` still answers later.
+- `loadSubpackage` runs the entry the platform's subpackage guide defines: a root that is a directory has its `game.js`,
+  and a root may be one JS file, which is the entry. The engine never looked for the file a root names, so Cocos
+  Creator's export of a game using ammo.js (`{ name: "ammo", root: "cocos-js/ammo-instantiated-cabff29e.js" }`) failed
+  with "subpackage entry not found", and it tried the root's `index.js` and `main.js` and paths made of the name, none an
+  entry on the platform. The entry is the package's file at that path, resolved from the package root: loaded while a
+  game's `js/main.js` was being evaluated, `stage1` was looked for as `js/stage1/game.js`. An error the entry throws is
+  the load's failure: one whose words read "cannot read" or "not found" -- a TypeError's "Cannot read properties of
+  undefined" -- was taken for a missing file and the next path tried, and an entry that threw ran a second time. A
+  subpackage already here is loaded as every one is, in a task after the call: its entry ran inside the call, before the
+  caller's next statement, and a Godot export's loader, which loads its engine from its constructor, had not yet made the
+  configuration the engine's entry reads -- the game started only because that error was taken for a missing file and
+  the entry run again.
+- `getSystemInfoSync().system` and `getDeviceInfo().system` are the operating system and its version everywhere, as the
+  reference defines the field ("操作系统及版本"): `"Linux 6.6.87"`, `"macOS 14.6.1"`, `"Windows 10.0.26300"`, `"iOS 17.2"`,
+  and on OpenHarmony the distribution's name and version where a vendor names one (HarmonyOS), else the system's. Only
+  the Android host said the version; every other platform answered with the name alone, and Cocos Creator 2's platform
+  layer, which takes `/[\d.]+/.exec(system)[0]` as the OS version while its engine loads, threw before it drew anything.
+  The version is the system's, asked at run time: the kernel's release on Linux, the product version on Apple platforms
+  (not Darwin's), the kernel's on Windows (`RtlGetVersion`, which, unlike `GetVersionEx`, a manifest does not change).
+- An engine call answers the realm's own Promise, as a browser's platform APIs do, even when the game replaced the
+  global: core-js 2 replaces it when it finds no PromiseRejectionEvent, and the engine's promises (99 uses in 23
+  files: ads, audio, media, input, network, settings, share, the async layer) were then the replacement's, settling on
+  its own scheduler. `scripts/test-engine-js-scheduling-contract.sh` now holds `Promise` to the same rule as the timers.
+- The engine schedules its own work through its own timers and microtask queue, never through the globals a game can
+  replace. The timeout every platform call arms, ad, share and ecosystem timers, decodeAudioData's callbacks and the
+  microtasks network, payment, login and UI calls settle through called `setTimeout`, `clearTimeout`, `setInterval` and
+  `queueMicrotask` by their global names (72 calls in 18 files), so a game's replacement -- a zone library, fake
+  timers, a wrapper that pauses its timers behind a menu -- ran them, and one that threw failed the call. A browser's
+  platform code is immune to that too. The new `scripts/test-engine-js-scheduling-contract.sh` holds every engine JS
+  file to it. On Performance+ the engine's `queueMicrotask` is the Worker's own, taken before the engine or content
+  installs anything: the producer found the name only where node defines it, as an own property of the global, while
+  a Worker defines it behind the global, and on ArkWeb every content stopped at "no rule produces queueMicrotask".
+  The producer's primordials test now runs in a Worker's global shape and resolves every name the staged engine takes.
+- Any number of timers may be live, as in a browser. There was a limit of 1024: past it `setTimeout` and `setInterval`
+  threw a RangeError ("Too many live timers"), and so did every platform call with a timeout, which arms one per call
+  and failed before it was sent.
+- Every interface the engine installs as a global has its name as its class string (WebIDL's `Symbol.toStringTag` on
+  the prototype), as in a browser: `Object.prototype.toString.call(gl)` is "[object WebGLRenderingContext]", where a
+  WebGL or 2D context, `ImageData`, `Path2D`, `TextMetrics`, a gradient or pattern, an `ImageBitmap`, every Web Audio
+  interface (contexts, nodes, `AudioParam`, `AudioBuffer`, `PeriodicWave`, `AudioListener`, the audio events) and
+  `InnerAudioContext` read "[object Object]". A test holds every interface global a bare runtime does not have to it.
+- WebGL `getShaderPrecisionFormat` answers the driver's formats, where it answered single precision for every float
+  (127, 127, 23) and 32-bit integers for every int, whatever the GPU computed with. A GL ES driver is asked once at
+  start-up for both shader types' six precisions, and its answers are passed on as Chromium passes them: ranges as
+  magnitudes, and a high float short of what ES requires (2^62, 16 bits) as none (0, 0, 0). Desktop GL keeps single
+  precision and 32-bit integers. A phone's medium float is often half precision, where 4097 is 4096, and an older
+  GPU's fragment shader has no high float: content that picks its shaders' precision by the answer (three.js's
+  `getMaxPrecision`, PlayCanvas's device precision) picked from formats the GPU did not have. A shader type or
+  precision that names none is INVALID_ENUM and null, where it answered a format.
+- Web Audio: a new `AudioContext` runs at the default output device's rate, as the API has it, where it ran at 44.1 kHz
+  whatever the device's (on a 48 kHz output every quantum was resampled, and `sampleRate` reported a rate no stream ran
+  at). Its options are converted as WebIDL converts `AudioContextOptions`; an oscillator's and a biquad's frequency
+  range is the context's Nyquist, not +-22050.
+- Web Audio: BiquadFilterNode's coefficients are Web Audio's (Q in dB for lowpass and highpass, linear for the
+  band filters, a slope of 1 for the shelves), Q and gain take the API's ranges (Q was clamped to 0.0001-1000 and gain
+  to +-40 dB), and `getFrequencyResponse` of a biquad or an IIR filter writes its arrays before it returns, where it
+  wrote them a turn later and an equalizer display read zeros.
+- Web Audio: BiquadFilterNode's four params are a-rate: while one is automated or fed by a node each frame has its own
+  coefficients. They were taken once per render quantum, so a swept cutoff jumped every 128 frames and a synth's
+  filter envelope rang (Tone.js's MonoSynth peaked at 1.235 where Chromium renders 1.035).
+- Web Audio: `AudioParam.value` reads what the automation renders at `currentTime`'s render quantum, where it read the
+  last event's target from the moment it was scheduled -- so `cancelScheduledValues(now); setValueAtTime(param.value,
+  now)` started a fade from where the previous one was going to end. Writing it is a WebIDL float (non-finite is a
+  TypeError). `gain.value = x` after any automation is heard (it was ignored), collapsing past events no longer
+  restarts a running `setTargetAtTime`, and a ramp after a direct value starts from it.
+- Web Audio: automation follows the API where it differed: an exponential ramp between negative values (it was NaN), an
+  exponential ramp across or from 0 (the start value holds, then steps), the range clamping the computed value rather
+  than the scheduled one, a ramp scheduled during or before a `setTargetAtTime`, and a target with no time constant.
+- Web Audio: `AudioNode.disconnect` removes only what its overload names -- an output, a destination, a destination's
+  input -- and naming a connection the node does not have is an InvalidAccessError (an output out of range an
+  IndexSizeError). Every overload removed every connection the node had.
+- Web Audio: a source wider than the context is mixed onto it by the speakers rules (a stereo buffer in a one-channel
+  context is (L + R) / 2, where it was the left channel), and a StereoPannerNode in a one-channel context pans (it
+  passed its input through).
+- Web Audio: an AnalyserNode's `get*Data` fill their array before they return, from the frames the node has rendered.
+  They were asynchronous: an array read in the same frame callback still held the previous call's data, and a first
+  read was all zeros. The audio thread writes the node's input into a lock-free ring and the reading thread analyses
+  it, as the API defines: a Blackman window over N (it was N - 1), `getFloatFrequencyData` in dB without clamping to
+  `minDecibels` (-Infinity for a silent bin), and the frequency data computed once per block of new frames, so a second
+  read in the same quantum answers the same data rather than smoothing the block twice.
+- `createImageBitmap`'s options other than the resize did nothing, and a WebGL texture of an ImageBitmap was
+  flipped and premultiplied by `UNPACK_FLIP_Y_WEBGL` and `UNPACK_PREMULTIPLY_ALPHA_WEBGL` as an image's is. Now, as
+  HTML, WebGL and Chromium have them: `imageOrientation: "flipY"` makes the bitmap upside down (drawn so, uploaded
+  so); `premultiplyAlpha` decides how a WebGL texture of it holds its colours ("none" straight, "default" and
+  "premultiply" premultiplied), and an upload of a bitmap consults neither flag; `resizeQuality: "pixelated"` is
+  nearest-neighbour and "high" a cubic filter; `resizeWidth` or `resizeHeight` alone keeps the ratio; a value outside
+  an option's enumeration is a TypeError and a resize to 0 an InvalidStateError. A bitmap of an ImageBitmap is made
+  from that bitmap's own pixels -- its part, size and orientation -- where one at a size or of a part threw, and one
+  without either shared the bitmap's id, so closing either released the other's image; a closed bitmap is no source
+  (InvalidStateError). A bitmap of a part keeps its pixels in the decoded-bytes cache, so a WebGL upload of it no
+  longer reads its texture back. A three.js texture of a bitmap made with `imageOrientation: "flipY"` and `flipY` set
+  came out the right way up only because both were wrong; it still does.
+- `createImageBitmap` with `resizeWidth`/`resizeHeight` is a bitmap of that size, stretched to it as in Chromium
+  (2 x 2 at 8 x 6 is 8 x 6). The CPU resize fitted the image inside the size keeping its ratio and never enlarged it,
+  and a package image's decode skipped it unless the image was larger, so a bitmap asked for at twice an image's size
+  was the image's own size. A package image's target is checked against the image pixel cap and counted in the decode
+  budget; derived-cache sidecars are version 7.
+- `createImageBitmap(image, sx, sy, sw, sh[, options])` of an image loaded from a data URL or an http(s) URL threw
+  "image path resolve failed": the part was read from package files only. It reads each source as the image's load
+  does. A part whose decode or crop failed left its load unsettled, so an identical request made meanwhile waited for
+  ever; the failure now answers it.
+- `drawImage` with a negative width or height draws the rectangle with those corners, as the specification defines
+  it and Chromium draws it (`drawImage(image, 100, 0, -100, 100)` is `drawImage(image, 0, 0, 100, 100)`, not a mirror
+  image); an image or a bitmap drew nothing. A source rectangle with no area draws nothing.
+- A GL share group torn down (context loss, then recovery) forgets the 2D snapshot pool along with it. The pool kept
+  the dead group's texture names, and the frame-end drain then deleted those names in the new share group, where they
+  can name the game's own textures.
+- A label redrawn on a 2D canvas is where it was drawn and over what is under it. The text texture cache is decided on
+  the render thread from what the canvas holds: a canvas made, resized, reset or cleared whole is blank, a `fillText`
+  on a blank canvas (no transform or clip, alpha 1, `source-over`, no shadow, a solid colour) makes it that one label,
+  and the label's key now carries the position, `maxWidth`, direction and anti-aliasing too. Such a `fillText` draws
+  the held picture of the whole canvas instead of shaping; a whole `texImage2D` of such a canvas copies the picture, or
+  keeps its capture as the picture. The decision used to be made in the page's script, which could not see the canvas:
+  a label it had seen was not drawn at all unless a matching `getImageData` or `texImage2D` followed, so a frame, or a
+  `drawImage` of the canvas, showed it missing (a mini-game's "重新开始" button had no text); any full read after a
+  `fillText` stored the whole canvas -- background and all -- as that text; and the key had no position, so a label
+  redrawn elsewhere came back where it first was. Ops 4 fewer: `op_text_cache_peek_pin`, `op_text_cache_unpin`,
+  `op_tex_image_2d_from_text_cache`, `op_capture_canvas2d_snapshot_for_cache`.
+- An image's `onload` and `onerror` read back the handler that was set (null when it is not a function). They had no
+  getter and read undefined, and Phaser 2's loader -- whose handler settles a file only while `onload` is still set --
+  never finished its first preload: the game sat on its background colour with nothing logged.
+- A package file with no module syntax -- a plain script as much as a CommonJS or AMD file -- runs by `require`, as
+  the platform runs every file: strict only where it says so. Whether a file has module syntax (an `import` or
+  `export` declaration, `import.meta`) is now read from its tokens, not its lines, so `import` in a string, a comment
+  or a regular expression no longer counts; where a file's tokens cannot be told without a parser, the old marks
+  decide. A plain script was evaluated as an ES module, strict: Egret's `inputElement.type = "text"` on a textarea
+  threw where the platform ignores it, and every Egret scene after it failed.
+- A file `require` runs is wrapped as the platform's tools wrap one -- in a function opened on its first line -- and
+  named by the URL the module loader names the file by: a stack trace names the line that threw, where it named one
+  two lines past it, and a dynamic `import()` in the file resolves beside it by the package's rules, to the module an
+  `import` of the same file elsewhere is, where it resolved against the engine's own shim.
+- A CommonJS or AMD package file the module loader loads -- `game.js` among them -- runs as the platform runs every
+  file of a package: by `require`, the body of a function strict only where the file says so. Evaluated as an ES module
+  it was always strict: `GameSettingConfig = {...}`, an assignment the platform makes a global, threw "is not defined"
+  in a package the developer tool had not compiled, and the game stopped. `import` and `require` of such a file are now
+  one module, the one `require` caches. A plain script and an ES module are evaluated as written, as before.
+- `migo.createCanvas()` after the first makes an offscreen canvas the screen's size, as the screen canvas starts,
+  not 1 x 1. The platform documents no default; measured in its developer tool, both are the device screen's size
+  until the game sizes them, and games draw into one at screen coordinates without sizing it -- a snake game drew its
+  snake and its control pad into canvases of their own, copied to the screen each frame, and showed neither. The
+  screen's size, not the main canvas's once the content has sized that. The web adapter's `<canvas>` element sets
+  HTML's 300 x 150 itself.
+- `new Image(width, height)` (and `migo.createImage(width, height)`) sets the element's `width` and `height`, as HTML's
+  constructor does, and no longer the size the image is decoded at: `new Image(1, 1)` given a sprite atlas decoded a
+  1 x 1 atlas, and every frame cut from it was one colour. `naturalWidth`/`naturalHeight` are the image's own size;
+  `width`/`height` read the value set (by the constructor or by assignment, an `unsigned long` that reads 0 past
+  2^31 - 1), else the natural size -- what Chromium reads for an image that is not rendered. `drawImage`, `texImage2D`
+  and `createImageBitmap` take the natural size whatever `width` says.
+- `require` of a UMD library from the package answers with its `module.exports`. A file with `typeof define` in it
+  (every UMD wrapper) is run with `define` as well as `module` and `exports`, and takes its CommonJS branch, since
+  `define.amd` is not set (it is not on the platform); `require` then answered with whatever the last `define()` anywhere
+  had made -- undefined, or another file's module. The platform's p5.js template (`import p5 from "./p5.min"`) and a
+  three.js mini-game (`GameGlobal.THREE = require("./three.js")`) stopped at their first line. A file that makes its
+  module with `define()` still answers with that module.
+- An MP3 with bytes after its last frame that hold no frame -- a header with padding where its frame should be, as an
+  encoder left 505 bytes at the end of KAPLAY's `OtherworldlyFoe.mp3` -- plays to its end, as a browser plays it, from
+  `InnerAudioContext`, `Audio` and `decodeAudioData` alike. The decoder took them for a frame whose sample rate and
+  layer had changed, the error minimp3 cannot skip, and refused the whole song ("MP3 decode failed (-5)"). A change of
+  format between real frames is still that error.
+- A WebGL 1 shader whose `#extension` directive comes after its first line of code -- Phaser 4's gradient shader puts
+  `#extension GL_OES_standard_derivatives : enable` after `precision` -- compiles on native drivers as it does in a
+  browser, whose compiler warns and applies the extension there. Mesa holds GLSL ES 1.00 to the letter ("#extension
+  directive is not allowed in the middle of a shader"), so every Phaser 4 gradient was an uncaught error. The driver is
+  given such an `enable`, `require` or `warn` directive ahead of the first token of code; a late `disable`, which a
+  browser refuses, and any late directive in GLSL ES 3.00 stay where they are. `getShaderSource` answers the source as
+  set.
+- `generateMipmap` of a WebGL 2 texture makes its levels from TEXTURE_BASE_LEVEL up to TEXTURE_MAX_LEVEL on native
+  drivers, as the facade already judged it. The GPU memory ledger always started at level 0 and charged a whole chain:
+  a texture whose content starts at a higher base level was refused there, after the facade had accepted the call, so
+  the driver never generated its levels and nothing told content; and a chain capped by TEXTURE_MAX_LEVEL was charged
+  levels it never has. The ledger now keeps each texture's base and max level from `texParameter`.
+- A context's AudioListener moves its panners. Its position and orientation were stored in JavaScript and never reached
+  the audio thread, so every PannerNode panned from the origin looking down -Z whatever content set: a game moving its
+  listener with its camera heard each sound from where the world's origin was (PlayCanvas's positional example). The
+  listener is now the context's own native node, made the first time `context.listener` is read; its nine AudioParams
+  are set and automated by name like a node's, and each render quantum a panner measures its source's azimuth,
+  distance and cone from the listener's pose, by the specification's azimuth algorithm.
+- An equal-power PannerNode folds a source behind the listener onto its mirror image in front, as the specification
+  does. The azimuth was clamped to [-90, 90] instead, so a source straight behind the listener played entirely in
+  one ear and one behind on the right as far right as one beside it.
+- A WebGL 2 shader with a variable called `packed` compiles on a native GLES driver. GLSL ES 3.00 makes the word an
+  identifier (a layout qualifier's name), and a browser's translator renames every name a shader declares, so content
+  uses it; Mesa lexes it as its desktop keyword in a `#version 300 es` shader too ("syntax error, unexpected
+  PACKED_TOK") and refused PlayCanvas's integer-textures simulation. The source the driver compiles calls it
+  `_webgl_packed`, except in a layout qualifier and where the name is one the API looks up (a uniform, an input or
+  output, a block or structure member). `getShaderSource` still answers what content set.
+- WebGL 2 `generateMipmap` of a 3D or 2D-array texture generates its levels. The render thread's storage ledger
+  accepted only 2D and cube-map targets and refused these after the context had accepted the call, so the driver never
+  ran it: the levels stayed zero, no error reached content, and a mipmapped texture array (PlayCanvas's texture-array
+  example) sampled black. A 3D texture's levels halve in depth too; a 2D array's keep its layers.
+- `structuredClone` of a `WebAssembly.Module` (or of a message holding one) is a module of the same compiled code, as
+  the WebAssembly JS API makes a module serializable. With no module store the serializer wrote nothing for it and said
+  it had succeeded, and the clone then failed reading its own output ("could not deserialize value"): PlayCanvas posts
+  its compiled Draco and Basis decoders to its workers that way. Every runtime has a store now, a Worker's the same as
+  the game's. A Worker made with `migo.createWorker` refuses a module in `postMessage` with a `DataCloneError`, as it
+  does shared memory: it threw a plain `Error` naming a serializer method nobody had implemented.
+- An `.mjs` module is evaluated as written. The module loader rewrites a module whose text reads as CommonJS (it says
+  `require(` and no line starts with `import` or `export`) into an AMD `define` of a function, and a bundled ES module
+  reads so: its imports are gone, and its engine's Node fallback says `require(`. Its top-level `await` was then inside
+  a function, a SyntaxError ("Unexpected reserved word"), and the module never ran -- every PlayCanvas example awaits
+  its graphics device. An `.mjs` file is an ES module, as Node and every bundler name one, in the embedded loader and
+  in the content origin Performance+ serves modules from alike; a `.js` file is read as before.
+- A WebGL renderbuffer reads as WebGL's initial contents where the driver does not initialize it (Linux, Android,
+  OpenHarmony; ANGLE contexts already did): zeros, a depth buffer the 1.0 clear depth, a stencil buffer 0, cleared by
+  the GPU when `renderbufferStorage(Multisample)` defines it. A native driver's new renderbuffer is undefined -- Mesa's
+  reads 0 -- and a depth buffer of zeros fails every depth test: three.js's PMREM generator draws an environment's six
+  faces into one target without clearing it, so every MeshStandardMaterial lit by `scene.environment` was black.
+- `structuredClone(value, { transfer })` transfers an ImageBitmap, as HTML's [Transferable] has it: the clone holds a new
+  ImageBitmap with the original's image, and the original is detached (0 by 0, closed, no longer drawable). The transfer
+  was refused ("Value not transferable"), and an ImageBitmap merely inside a value was cloned as a plain object of its
+  fields, which nothing could draw -- that is now a DataCloneError. A page's worker posts its messages through it (the
+  web adapter's Worker clones each one), and PixiJS's texture worker transfers every bitmap it makes.
+- A canvas colour function's arguments are read as CSS tokenizes them, so components need no whitespace between them:
+  `hsl(342 99%75%)` (LittleJS's own colours) was not a colour, and `addColorStop` threw on it. Numbers with exponents,
+  percentages, angle units in any case and `none`; any other unit, ident or nested function is still not a colour.
+- Web Audio: a mono source panned by a StereoPannerNode or a PannerNode is panned by the spec's mono rules, at a
+  browser's level. The graph runs every node on the context's stereo bus and gave the panners a mono signal up-mixed to
+  two equal halves, which the stereo rules pan 3 dB louder centred and 6 dB louder at a side; it now counts each
+  connection's channels of signal (an oscillator or constant source is one, a buffer source its buffer's, an effect
+  its input's, a merger its inputs', a panner two) and tells each node its computed input channels.
+- Web Audio: a ConvolverNode's tail plays after its source ends. The graph gives a node whose sources have all ended no
+  input at all, and the convolver read that as a quantum of no frames: an impulse came out as its response's first
+  128 frames and silence after. It also says it is still ringing, so a released convolver lives until its tail ends.
+- Web Audio: AudioParam's scheduling methods refuse what the API refuses -- a value or time that is not finite
+  (TypeError), a negative time or time constant, an exponential ramp to 0 (RangeError) -- where they passed it on, NaN
+  included, to the audio thread's timeline; the native op refuses the same (`validate_automation`, mirrored by the
+  Performance+ producer).
+- Web Audio: every node content can construct is made by `new XNode(context, options)`, which `context.createX(...)` is
+  -- AudioBufferSourceNode, GainNode, OscillatorNode, DelayNode, BiquadFilterNode, WaveShaperNode, AnalyserNode,
+  DynamicsCompressorNode, PannerNode, StereoPannerNode, ChannelMergerNode, ChannelSplitterNode, ConstantSourceNode and
+  IIRFilterNode, each with its options and AudioNodeOptions. Their constructors used to take the engine's node id as
+  the second argument, so `new GainNode(context)` -- Babylon's audio engine makes its gains, sources, analyser and
+  panners that way, LittleJS its ConstantSourceNodes -- was an object with no native node behind it. A constructor
+  refuses what the spec refuses (a first argument that is no BaseAudioContext, a non-finite option, a channelCount
+  outside 1-32, a maxDelayTime outside (0, 180), a merger or splitter outside 1-32, IIR coefficients, an analyser's
+  fftSize and decibel range, a panner's distances and cone gain, a stereo panner, compressor or panner of more than two
+  channels or in "max" mode) before it makes anything. The channel attributes and the analyser's attributes hold to
+  the same rules; AudioDestinationNode and ScriptProcessorNode are "Illegal constructor" to content.
+- Web Audio: custom oscillator waveforms. `createPeriodicWave(real, imag, constraints)` takes the reference's
+  arguments -- it read its first argument as an options object, so every wave it made was the default sine -- and
+  `new PeriodicWave(context, options)` is its constructor; `OscillatorNode.setPeriodicWave()` (missing until now) and
+  the `periodicWave` option play one (type "custom"). The audio thread synthesises the wave from per-octave tables
+  built by inverse FFT the first time an oscillator needs them, band-limited so no harmonic plays above Nyquist,
+  normalised to a peak of 1 unless `disableNormalization`; oscillators given the same coefficients share the tables.
+- Web Audio: a context is an EventTarget -- `addEventListener`, `onstatechange` -- and fires `statechange` a task after
+  each change of its state (its start, suspend, resume, close; an offline context's rendering and end). Every Godot
+  export and Defold game set `onstatechange`, and a context had no addEventListener at all. resume() and suspend() of
+  a closed context reject with InvalidStateError.
+- Web Audio: `AudioParam.setValueCurveAtTime(values, startTime, duration)`, which Babylon's audio engine shapes its ramps
+  with: the values followed linearly over the duration on the audio thread, the last held after, with the spec's
+  refusals (an event inside a curve or a curve over one: NotSupportedError; fewer than two values: InvalidStateError;
+  a negative start or a duration that is not positive: RangeError).
+- Web Audio: `ConvolverNode` -- `context.createConvolver()` and `new ConvolverNode(context, {buffer, disableNormalization})`
+  -- the reverb LittleJS's AudioReverb and Pixi sound's ReverbFilter build on. The audio thread convolves by uniformly
+  partitioned FFT (128-frame blocks, overlap-save, no added latency at the render quantum), with the spec's channel
+  configurations (a mono response on each side, a stereo one side by side, a four-channel one true stereo) and its
+  normalisation scale unless `normalize` was false when the buffer was set; a buffer of other than 1, 2 or 4 channels
+  or at another sample rate is NotSupportedError.
+
+### Security
+- The engine's frame endpoint, the loopback WebSocket a Performance+ producer connects to, serves only a producer that
+  names its secret path. The endpoint draws 16 random bytes when it starts and answers a handshake for any other path
+  with 404, then accepts the next connection. Before, any process on the device could connect first, feed the session
+  frames, control and service messages, or hold the one connection the producer needs. A host reads the path with the
+  new C ABI `migo_session_copy_frame_endpoint_path` and connects to `ws://127.0.0.1:<port><path>`. The Apple SDK's
+  `MigoFrameChannel.Endpoint.url` and the OpenHarmony host's producer configuration now carry it. The producer's
+  error for a channel that is refused or never opens names the address without the path.
+
 ## v0.9.22 (2026-12-02)
 
 ### Added

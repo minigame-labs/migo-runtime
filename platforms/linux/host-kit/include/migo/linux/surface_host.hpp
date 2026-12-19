@@ -77,6 +77,14 @@ public:
     [[nodiscard]] MigoResult begin_detach() noexcept;
     [[nodiscard]] MigoResult poll_release(bool *released) noexcept;
 
+    /// The Session has been destroyed: nothing reaches it through this
+    /// controller from here. A later attach answers `MIGO_ERROR_INVALID_STATE`
+    /// and `session()` answers null, so a view still on screen -- shown again,
+    /// resized, typed at -- cannot reach a Session that is gone. Only while
+    /// Detached, the one state a Session can be destroyed in; refused with
+    /// `MIGO_ERROR_INVALID_STATE` otherwise.
+    [[nodiscard]] MigoResult retire() noexcept;
+
     [[nodiscard]] SurfaceState state() const noexcept { return state_; }
     [[nodiscard]] std::uint64_t generation() const noexcept { return generation_; }
 
@@ -101,6 +109,7 @@ private:
     void consume_generation(std::uint64_t generation) noexcept;
 
     MigoSession *session_ = nullptr;
+    bool retired_ = false;
     const std::thread::id owner_thread_;
     MigoSurfaceAttachment *attachment_ = nullptr;
     MigoSurfaceRelease *release_ = nullptr;

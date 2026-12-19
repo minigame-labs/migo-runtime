@@ -109,6 +109,8 @@ target_link_libraries(migohost PUBLIC
     libnative_media_avmuxer.so
     libnative_media_codecbase.so
     libnative_media_core.so
+    # The engine asks the system which distribution and version it is (getSystemInfoSync().system).
+    libdeviceinfo_ndk.z.so
     libEGL.so
     libGLESv3.so
     libhilog_ndk.z.so

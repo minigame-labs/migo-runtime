@@ -100,7 +100,8 @@ public:
     [[nodiscard]] MigoResult lastError() const noexcept;
 
     /// The view to place in the App's layout. Never null while this object is
-    /// alive; owned by the parent widget passed to the constructor.
+    /// alive; parented to the widget passed to the constructor, and destroyed
+    /// with this object -- it borrows the Surface controller this object owns.
     [[nodiscard]] MigoQtX11SurfaceView *view() const noexcept;
 
     /// Start evaluating the named content.

@@ -56,7 +56,7 @@ runtime's source code is not published here.
 | **iOS** 15.2+ | Swift package | WebKit, JIT |
 | **macOS** 11+ | Swift package | V8, JIT |
 | **HarmonyOS NEXT / OpenHarmony** | C ABI for ArkUI `XComponent` | V8, interpreted on phones¹ |
-| **Windows** | `migo.dll` + CMake | V8, JIT |
+| **Windows** | `migo.dll` + CMake · Win32 host kit | V8, JIT |
 | **Linux** | `.so` / `.a` + CMake, pkg-config · Qt 6 host kit | V8, JIT |
 
 <sub>arm64 and x86_64 on every platform. ¹ A HarmonyOS NEXT phone does not let an app make memory executable, so V8 runs interpreted there and WebAssembly is unavailable; tablets and 2in1 devices granted `ALLOW_WRITABLE_CODE_MEMORY`, and open-source OpenHarmony, keep the JIT. Migo asks the system at startup.</sub>

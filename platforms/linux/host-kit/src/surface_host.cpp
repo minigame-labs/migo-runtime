@@ -80,6 +80,7 @@ MigoResult SurfaceHost::attach_descriptor(MigoPlatformKind platform_kind,
                                           const void *platform_descriptor,
                                           std::uint32_t platform_descriptor_size,
                                           const SurfaceMetrics &metrics) noexcept {
+    if (retired_) return MIGO_ERROR_INVALID_STATE;
     if (session_ == nullptr || platform_descriptor == nullptr || !metrics_are_valid(metrics)) {
         return MIGO_ERROR_INVALID_ARGUMENT;
     }
@@ -128,6 +129,16 @@ MigoResult SurfaceHost::attach_descriptor(MigoPlatformKind platform_kind,
     attachment_ = attachment;
     attached_capabilities_ = metrics.required_capabilities;
     state_ = SurfaceState::Attached;
+    return MIGO_OK;
+}
+
+MigoResult SurfaceHost::retire() noexcept {
+    if (!is_owner_thread()) return MIGO_ERROR_WRONG_THREAD;
+    if (state_ != SurfaceState::Detached || attachment_ != nullptr || release_ != nullptr) {
+        return MIGO_ERROR_INVALID_STATE;
+    }
+    retired_ = true;
+    session_ = nullptr;
     return MIGO_OK;
 }
 
