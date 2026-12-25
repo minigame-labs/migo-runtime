@@ -43,7 +43,7 @@
 - **版本可控**：引擎随 App 打包，不随手机品牌和系统更新而变化。
 - **可核验**：发布包附校验和，每个 SDK 包附 SBOM。运行时没有遥测、没有更新检查、没有许可激活，见 [DATA-HANDLING.md](DATA-HANDLING.md)。
 - **受限机型上同样快**：JavaScript 从预构建的 V8 启动快照启动，ASTC/KTX2 压缩纹理直接上传、不经 CPU 解码，内置完整的 Web Audio 节点与 ICU 版 Intl。
-- **兼容存量内容**：Pixi、Phaser、three.js、Babylon.js、PlayCanvas、Egret、p5.js、EaselJS、Howler、原生 Canvas/WebGL 以及小游戏内容，均以固定版本、不作修改地在 conformance 套件的真实 macOS 宿主上逐一运行，其中多数还在 iPhone 12 上运行过。除了为套件写的场景，还有完整的游戏在 Linux 播放器上无未捕获错误地进到标题页：两款开源 PixiJS 8 游戏（Bubbo Bubbo 和 Puzzling Potions，不改一行、用它们自己的工具链构建——网页字体、Spine、声音都在内）、用 Godot 4.7 原样导出的 Dodge the Creeps（40 MB WebAssembly、WebGL 2，音频走 AudioWorklet），three.js 自带的第一人称示例游戏（r186 的 games_fps：glTF 关卡、八叉树碰撞、阴影），以及为套件用 Cocos Creator 3.8 编写、由编辑器构建到小游戏目标的两个关卡（其中一个用 WebAssembly 版 Box2D、粒子和音效）。Laya 尚未进入该套件，不作兼容性声明。
+- **兼容存量内容**：Pixi、Phaser、three.js、Babylon.js、PlayCanvas、Egret、p5.js、EaselJS、Howler、原生 Canvas/WebGL 以及小游戏内容，均以固定版本、不作修改地在 conformance 套件的真实 macOS 宿主上逐一运行，其中多数还在 iPhone 12 上运行过。除了为套件写的场景，还有完整的游戏在 Linux 播放器上无未捕获错误地进到标题页：两款开源 PixiJS 8 游戏（Bubbo Bubbo 和 Puzzling Potions，不改一行、用它们自己的工具链构建——网页字体、Spine、声音都在内）、用 Godot 4.7 原样导出的 Dodge the Creeps（40 MB WebAssembly、WebGL 2，音频走 AudioWorklet），three.js 自带的第一人称示例游戏（r186 的 games_fps：glTF 关卡、八叉树碰撞、阴影），以及为套件用 Cocos Creator 3.8 编写、由编辑器构建到小游戏目标的两个关卡（其中一个用 WebAssembly 版 Box2D、粒子和音效）。构建到同一目标的 LayaAir 3.4.3 关卡，以及团结引擎（Unity）关卡的 WebGL 与小游戏两种构建，也在该播放器上运行。
 - **主导权在宿主**：登录、支付、广告、下载由 App 决定，未实现的能力不会伪装成功。
 
 ## 平台支持
@@ -61,7 +61,7 @@
 
 引擎只安装 `migo.*` 这一套 API，其余接口由接入方选用的适配层提供（[migo-wx-adapter](https://github.com/minigame-labs/migo-wx-adapter)、[migo-web-adapter](https://github.com/minigame-labs/migo-web-adapter)）。iOS 上游戏代码运行在 WebKit 带 JIT 的系统进程中，每一帧由 Migo 在 App 内渲染。
 
-小游戏平台文档列出的每个 API，在 Android、iOS、macOS 上都有答案：由引擎或该平台的宿主层实现，由你的 App 接一个入口，或写明原因不提供。Linux 与 Windows 还差少数几个硬件类接口，OpenHarmony 目前差得多。每个 API 在每个平台上的情况见[API 平台支持](https://minigame-labs.com/docs/capabilities/api-support/)（由契约生成）；做游戏的人请从[游戏开发者指南](https://minigame-labs.com/docs/getting-started/game-developers/)开始。
+小游戏平台文档列出的每个 API，在 Android、iOS、macOS 上都有答案：由引擎或该平台的宿主层实现，由你的 App 接一个入口，或写明原因不提供。Linux 与 Windows 还差少数几个硬件类接口。OpenHarmony 也已覆盖绝大多数接口，但目前只在模拟器上测试过，蓝牙与相机等尚未验证。每个 API 在每个平台上的情况见[API 平台支持](https://minigame-labs.com/docs/capabilities/api-support/)（由契约生成）；做游戏的人请从[游戏开发者指南](https://minigame-labs.com/docs/getting-started/game-developers/)开始。
 
 ## 快速开始
 
