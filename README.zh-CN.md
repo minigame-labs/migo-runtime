@@ -76,7 +76,9 @@ implementation files('libs/migo-<version>-android.aar')
 
 ```java
 MigoGameView gameView = new MigoGameView(activity);
-gameView.setConfig(new RuntimeConfig.Builder(activity).build());
+gameView.setConfig(new RuntimeConfig.Builder(activity)
+    .setCodeSigningEnabled(false)   // 试用时关闭；签名校验默认开启，正式发布请用 setCodeSigningPubkey(hex)
+    .build());
 container.addView(gameView);
 gameView.loadGame("my-game", "game.js");
 ```
