@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security report / 安全问题
+    url: https://github.com/minigame-labs/migo-runtime/blob/master/SECURITY.md
+    about: Do not open a public issue for a vulnerability. 安全漏洞请勿公开提交。
+  - name: Documentation / 文档
+    url: https://minigame-labs.com/docs/
+    about: Integration guides and API support by platform. 接入指南与各平台 API 支持。

@@ -1,0 +1,36 @@
+name: Bug report / 问题反馈
+description: Something in an SDK package does not work as documented. SDK 的表现与文档不符。
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Migo version / 版本
+      placeholder: v0.9.23
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform / 平台
+      options: [Android, iOS, macOS, Windows, Linux, HarmonyOS / OpenHarmony]
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and OS / 设备与系统
+      placeholder: Huawei Mate 30, Android 12
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what you expected / 实际结果与预期结果
+      description: Steps, or a small game package that shows it. Remove keys and personal data first. 请给出步骤或能复现的小游戏包，先去掉密钥和个人数据。
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / 日志
+      render: text

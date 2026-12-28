@@ -247,7 +247,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `loadFont("DINCond-Light.ttf")` answers `dincond-light` but registered the face only as `DINCond-Light`, and Skia's
   provider finds a family by its exact bytes. A label set to the family `loadFont` answered was drawn in the fallback
   face; a Cocos Creator 2.4 game's score labels were. A face loaded under another case of a family now joins that
-  family's style set (#1166).
+  family's style set.
 - A canvas, an OffscreenCanvas, a 2D context, a gradient, a pattern, an image and an ImageBitmap show content no field of
   their own: `Object.keys` is empty, a `for...in` loop meets none of the engine's `_` fields, and `JSON.stringify`
   writes `{}`, as for a browser's. The engine's fields were enumerable, and a 2D context's `_canvas` led back to its
@@ -294,7 +294,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   finds the cleared buffer, as `readPixels` did: it took the copy drawn from before the present (the Khronos suite's
   context-attribute-preserve-drawing-buffer). A layer cleared so keeps showing the frame it presented until the page
   draws into it again, as a browser shows a canvas it composited.
-- WebGL, from the Khronos conformance suite (`migo-conformance/cts`, run on the Linux player): the constants are on both interface
+- WebGL, from the Khronos conformance suite (run on the Linux player): the constants are on both interface
   objects, per version and read-only (WebGL 1's 297 on `WebGLRenderingContext`, all 553 on `WebGL2RenderingContext`), and the
   context's own fields are no longer enumerable; `bufferData` takes a size through ToNumber, a buffer source (a
   SharedArrayBuffer too) or nothing else, and `bufferSubData` only a buffer source; a negative or oversized
@@ -328,9 +328,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   object. The engine's own read of a drawing buffer (`toDataURL`, a canvas as a texture) runs on its own pack state, and the
   render thread has a 32 MiB stack, so a deeply nested shader is a compile error and not an abort.
 - `getAppBaseInfo().version` and `getSystemInfo*().version` are the platform's client version the runtime claims, `8.0.68`
-  -- the newest client version any API page in the reference names, measured with the library level
-  (`client_level` in `contracts/runtime/minigame-api.json`, which `scripts/fetch-minigame-api-reference.py` writes and a
-  test holds to the constant) -- not the runtime's own number. `0.9.x` read to content as a client older than any that
+  -- the newest client version any API page in the reference names, measured with the library level -- not the runtime's own number. `0.9.x` read to content as a client older than any that
   shipped, for the reason `SDKVersion` is not the runtime's number either: a Unity or Tuanjie WebGL 2 mini-game export
   asks an Android client for 8.0.19 and showed "the client is too old" and never started, and every other launcher that
   gates on the client version took the code path of an ancient one. The runtime's own version stays `PCKernelVersion` on
@@ -712,7 +710,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   scanner's (bar codes and QR codes by default, as on Android), and the result is the reference's -- the text, the kind
   by the reference's name, `UTF-8`, an empty path and the text's bytes in base64. A player who leaves it is `cancel`;
   a second scan while one is up is refused.
-- OpenHarmony's first conformance record (`contracts/runtime/api-conformance-ohos.json`): the suite's 131 bundles
+- OpenHarmony's first conformance record: the suite's 131 bundles
   on the API 20 emulator (3576 checks), then api-spec, device-spec and lan-spec again with the vibration checks and the
   LAN peer the emulator lane now has, and scan-spec with the scanner, then the whole suite again with the x87 fix below (2026-12-01: chooseImage,
   chooseMessageFile and compressImage verified, the first canvas of a process no longer sizeless) -- 234 APIs verified.
@@ -726,7 +724,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   longer list the decoder.
 - OpenHarmony: getGameRecorder -- the frames read back from memory, turned into NV12 (BT.709) straight into the
   system's H.264 encoder (buffer mode) and written to MP4 by its muxer; share and the share button with it. The
-  decoder and the encoder share their AVCodec declarations (`engine/crates/platform/src/ohos/media.rs`). Gamepads
+  decoder and the encoder share their AVCodec declarations. Gamepads
   are recorded as an OpenHarmony gap: its public input API has no joystick axes.
 - OpenHarmony: createVideoDecoder through the system's demuxer and video decoder (`OH_AVSource` / `OH_AVDemuxer` /
   `OH_VideoDecoder` in buffer mode), NV12 or NV21 turned into RGBA in the engine; a seek decodes from the keyframe
@@ -1163,7 +1161,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `tests/qt_host/linux`: a whole App on the Linux Host Kit's Managed shape -- an engine, a window, a game with its
   network policy and launch options -- built and run by `scripts/dev-run-qt-host.sh` (cargo drives the link, as for
   the C host; `tools/qt-host-example` runs moc over the Host Kit's QObject headers). It is the host of
-  migo-conformance's Host Kit lane, the first to verify what the Linux platform's own host layer answers: the
+  the conformance suite's Host Kit lane, the first to verify what the Linux platform's own host layer answers: the
   clipboard, toasts, loading indicators, modals and action sheets pass there.
 - The Linux Host Kit answers the host services a desktop already offers: `migo::qt6-host-services`'s
   `MigoQtBuiltInHostServices` answers the clipboard (`QClipboard`) and the game's toasts, loading indicators,
@@ -1176,8 +1174,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The developer docs say, for every API of the common mini-game platform and every platform Migo ships, who answers
   it, whether conformance testing verified it there, and what a host provides for it: Host capabilities > API
   platform support, in Chinese and English. The page is rendered when the docs are built, from
-  `contracts/runtime/api-platform-matrix.json`, the reasons in `api-platform-decisions.json` and each platform's
-  `api-conformance-<platform>.json`, so it says what the commit it was built from says and cannot fall behind it;
+  the platform matrix and each platform's conformance record, so it says what the commit it was built from says and cannot fall behind it;
   it also says how to check each verdict from the public repository.
 - `getNetworkType` answers with every field the reference names -- `signalStrength`, `hasSystemProxy`, `weakNet` with
   `networkType` and `isConnected` -- on every platform. A C ABI host reports them in one record,
@@ -1240,7 +1237,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   downstream throughput and the effective connection type -- kept by one estimator per process from every response it
   completes. Each field keeps the reference's definition: a reused connection's DNS, connect and TLS phases are the fetch
   start, a plain connection's TLS phase is 0, only same-host redirects are timed, an estimate with no sample is -1.
-- `contracts/runtime/minigame-api-spec.json`: every API of the common mini-game platform as its reference documents
+- A machine-readable specification: every API of the common mini-game platform as its reference documents
   it. For each API it records how it is called (options with callbacks, a listener, a value returned, an object made),
   Promise support, the options it takes, the fields of its success result, return value or listener argument (with
   their types), the scope it needs, and which of the reference's clients support it. It is generated from a local
@@ -1514,8 +1511,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `MigoGamepadRumble` -- magnitudes and a duration, replacing what the pad plays. Android drives a pad's vibrators
   (`VibratorManager` from Android 12, strong and weak motors on their own channels) and stops them when the session
   ends.
-- The API x platform matrix, `contracts/runtime/api-platform-matrix.json`: every API of the common mini-game platform
-  (382, `contracts/runtime/minigame-api.json`) on Android, iOS, macOS, Linux, Windows and OpenHarmony, as engine,
+- The API x platform matrix: every API of the common mini-game platform
+  (382) on Android, iOS, macOS, Linux, Windows and OpenHarmony, as engine,
   default (the platform's host layer provides it), host (a host interface with no default yet), missing or
   unsupported, with what each API needs from a host. Generated, not written: the runtime calls every API and records
   the ops it dispatches and the host services it asks for (`minigame-api-reach.json`), each platform's host layer is
@@ -1644,7 +1641,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   settlers now all compose that way, idempotently, so a host that already sends a whole `errMsg` -- as Android's
   handlers do -- is read the same. The host never handles content's callback ids: a call id carries its own route,
   so a host that never answers costs nothing to track. A service the host does not declare is never called. The numbers
-  are append-only and defined once, in `contracts/runtime/host-services.json`; `scripts/test-host-services-contract.sh`
+  are append-only and defined once; a test
   holds the header and the library's constants to it in both directions, and the macOS archive gate now runs
   `headless-host-services-probe`, which checks every result content receives from a fixed fake backend through the
   shipping archive.
@@ -1877,7 +1874,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   player is asked share one question; a decided scope is not asked again; `scope.userInfo` is never asked this way;
   the call's own timeout stops while the player is asked. `authorize`, `openSetting`, `openSystemBluetoothSetting`,
   `scanCode` and `navigateToMiniProgram` no longer time out after 30 seconds: a player answers them when they do.
-- `contracts/runtime/minigame-api-spec.json` records where the reference contradicts itself about a field, and reads
+- The API specification records where the reference contradicts itself about a field, and reads
   it as the page's own words support (`erratum`): `getGamepads` returns gamepads whose `index` is a number, as the
   browser standard the page cites has it and its own description says, though its table types it string. An
   erratum is held against the page, so once the reference is corrected, regenerating the spec says to drop it.
@@ -1931,8 +1928,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   LF escaped, as browsers do (it percent-encoded every non-ASCII byte); and a failed request's message carries its
   causes, e.g. which address the resolver refused.
 - The API x platform matrix counts a cell ready only where the API was verified on that platform, not where it is
-  merely wired. `contracts/runtime/api-conformance-<platform>.json` records what migo-conformance's `api-spec` bundle
-  measured there (`scripts/import-api-conformance.py`): per API verified, failing (with the failing checks), present
+  merely wired. Each platform's conformance record holds what the suite's `api-spec` bundle
+  measured there: per API verified, failing (with the failing checks), present
   (exists, not yet exercised) or absent, with the date and the commits it ran against. A cell is now ready when it is
   wired and verified, or deliberately unsupported, or the host app's to answer; the summary keeps the wired count
   beside it. Recorded for Android (emulator), iOS (simulator, Performance+), macOS (the view) and Linux (the C ABI
@@ -2375,7 +2372,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   child's default 100x30, and the game drew into a 100x30 canvas behind a full-size view. `MigoManagedSession`
   loads content once the view has attached, which is when the Session has something to run it on; asked for
   earlier, it is loaded then (a refusal at that point arrives as `contentFailed`), where it used to be refused.
-  Both were found by migo-conformance's new Host Kit lane, the first to run real games on the Host Kit.
+  Both were found by the conformance suite's new Host Kit lane, the first to run real games on the Host Kit.
 - `getGameLogManager` answers its callbacks once it has returned the manager, so a `success` that uses it -- as the
   reference's example does -- finds it, instead of throwing on a variable not yet assigned (the throw was swallowed
   and the callback never ran). The run's 999-log limit is the run's, not each manager's, and a log's 16 KB is
@@ -2660,7 +2657,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   prototype's. The class was also published as a `FileManager` global, which no reference API names; it is removed.
 - `getStorage` succeeded with `data: ""` for a key that is not there; it now fails `getStorage:fail data not found`, as
   the reference does. `getStorageSync` still answers `""`.
-- Divergences from the platform's reference that the API spec bundle (migo-conformance `api-spec`) found on every
+- Divergences from the platform's reference that the API spec bundle (`api-spec`) found on every
   platform:
   - `getSystemInfoAsync` succeeded with `getSystemInfo:ok`. A success's `errMsg` is now always the called API's
     own name, whatever the result object carried; `getSystemInfoSync`'s result no longer carries an `errMsg`, which
@@ -3250,8 +3247,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   built from an offscreen tile (Phaser's Canvas TileSprite, every hand-rolled 2D game)
   painted nothing -- and `no-repeat`, `repeat-x` and `repeat-y` stretched the tile's edge
   pixels over the rest of the canvas instead of leaving it transparent. A new 2D record
-  (`CAPTURE_IMAGE`, 572, two words; `contracts/frame-wire/wire-v1.md`, amendment of
-  2026-10-02) keeps a copy of the canvas as it is when the pattern is made -- what the
+  (`CAPTURE_IMAGE`, 572, two words) keeps a copy of the canvas as it is when the pattern is made -- what the
   canvas draws later does not reach the pattern -- in the image store under an id the
   facade allocates and destroys when the pattern is collected. The repetition is
   validated (SyntaxError), a canvas with no pixels is an InvalidStateError, `""` and
@@ -3307,8 +3303,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Canvas2D: `fill("evenodd")` and `clip("evenodd")` honour the rule. The argument
   was dropped and every fill and clip was nonzero, so the holes of an even-odd
   shape (icons, rings, cut-outs) came out solid. Two new 2D records
-  (`FILL_EVEN_ODD` 568, `CLIP_EVEN_ODD` 569) carry it
-  (`contracts/frame-wire/wire-v1.md`, amendment of 2026-10-01).
+  (`FILL_EVEN_ODD` 568, `CLIP_EVEN_ODD` 569) carry it.
 - Canvas2D attributes now keep their previous value when assigned what the
   specification rejects, instead of storing it: `lineWidth`/`miterLimit` that is
   zero, negative or not finite, `globalAlpha` outside 0..1 or NaN (it was
@@ -3340,8 +3335,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   readback, and is reset by a canvas resize. `imageSmoothingQuality` is accepted
   and validated; all three levels draw the same. Found by the first run of
   the conformance suite on macOS, where a 2x display put the old assertion's sample a
-  device pixel off a texel centre. A new 2D record (`SET_IMAGE_SMOOTHING`, 567) carries it
-  (`contracts/frame-wire/wire-v1.md`, amendment of 2026-10-01).
+  device pixel off a texel centre. A new 2D record (`SET_IMAGE_SMOOTHING`, 567) carries it.
 - `putImageData` writes pixels. It was an empty function (`// Not implemented`): p5.js's `updatePixels`, EaselJS's filters
   and every game that edits pixels on the CPU changed nothing, found by running both libraries on the real host. The
   specification's algorithm (the dirty-rectangle form, negative extents, WebIDL `long` arguments) is in the 2D facade, and
@@ -3472,10 +3466,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `texImage2D` honoured them), and three.js, Pixi and Cocos all allocate with
   `texImage2D`/`texStorage2D` and stream every canvas texture in with `texSubImage2D`,
   so every `CanvasTexture` (every text sprite, every canvas atlas) came out upside down.
-  New gate, `scripts/test-webgl-spec-surface-contract.sh`: Khronos's IDL is vendored
-  (`contracts/runtime/webgl-idl/`), every constant must be declared with its value,
-  and every method must be defined or listed with its reason in
-  `contracts/runtime/webgl-spec-surface.json`. The list is the honest size of the gap:
+  A new check reads Khronos's IDL: every constant must be declared with its value,
+  and every method must be defined or listed with its reason. The list is the honest size of the gap:
   66 methods are not implemented yet (`uniform2i`..`4i` and the `ui`/non-square-matrix
   uniforms, `vertexAttrib*f`/`I4*`/`IPointer`, `getUniform`, `getVertexAttrib`,
   `clearBuffer*`, `copyTexImage2D`, `getBufferSubData`, ...). Proven red for a wrong
@@ -3521,7 +3513,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `migo.request` works again for any response that has a body. Since v0.9.10 every
   request that received a non-empty body failed with `request:fail ... read data
   failed: TypeError: expected typed ArrayBufferView` (errno 500): the perf pass that
-  made the body read bounded (#225) merged the chunks and handed the result on as an
+  made the body read bounded merged the chunks and handed the result on as an
   ArrayBuffer to the code that decodes a typed array, so `text`, JSON and
   `arraybuffer` responses all failed, and `readAll`'s old Uint8Array contract was
   nowhere asserted. It went unseen because nothing ran the engine's own `request()`
@@ -3795,7 +3787,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the conformance suite on macOS; the same sequence on any platform reaches it.
 
 ### Security
-- `sha2` 0.11.3, for 0.11.2, which was yanked (the Ed25519 verification #943 moved to ed25519-dalek 3 hashes
+- `sha2` 0.11.3, for 0.11.2, which was yanked (the Ed25519 verification moved to ed25519-dalek 3 hashes
   with it).
 - Package signatures are verified with ed25519-dalek 3 on curve25519-dalek 5.1 (RUSTSEC-2026-0620: 4.1.3's AVX-512
   backend could compute a scalar multiplication on an attacker-chosen point wrongly). Migo's stable builds never
@@ -3962,7 +3954,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   7-20% across the bench games, most of it in WebKit's network process, with
   frame rate and memory unchanged. No wire-format change: a host that drains
   after every submit, or a producer that still sends every request, stays
-  correct (`contracts/frame-wire/wire-v1.md`, amendment of 2026-09-27).
+  correct.
 
 ## v0.9.11 (2026-09-27)
 
@@ -4110,9 +4102,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   everywhere, because at half a byte per pixel it is smaller than any ASTC
   footprint. The choice is per image and per device, which is only possible
   because ingest runs on the device.
-- Apple: ANGLE over Metal is built from source and pinned
-  (`contracts/artifact-manifest/apple-angle.lock.json` +
-  `scripts/build-angle-apple.sh` + `scripts/fetch-apple-angle.sh`) for every
+- Apple: ANGLE over Metal is built from source and pinned for every
   slice group the engine is built for — iOS, the iOS simulator and macOS, five
   configurations in all. ANGLE publishes no official prebuilt binaries for any
   platform, so these are self-hosted and hash-verified before use, the same
@@ -4629,9 +4619,7 @@ Android and Linux, rather than hand-tarred.
   import library) is published on the `v8-archives-e6a88b3` release and
   fetchable via `scripts/fetch-v8-archives.sh x86_64-pc-windows-msvc`
 - Windows: ANGLE's runtime (`libEGL.dll`, `libGLESv2.dll`,
-  `d3dcompiler_47.dll`) is pinned to a verified download
-  (`contracts/artifact-manifest/windows-angle.lock.json` +
-  `scripts/fetch-windows-angle.sh`) instead of an ad hoc local directory —
+  `d3dcompiler_47.dll`) is pinned to a verified download instead of an ad hoc local directory —
   ANGLE publishes no official prebuilt Windows binaries, so these are
   self-hosted on the same release tag the V8 archives use
 - OpenHarmony: `librusty_v8-{aarch64,x86_64}-linux-ohos.a` published on

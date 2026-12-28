@@ -319,12 +319,3 @@ there is no public way to place a native target inside an App's layout for Migo
 to present into. The only thing on offer is the toplevel's own surface, and
 presenting there ignores layout, clipping and z-order, which is precisely the
 child-window overlay this project refuses as a fallback.
-`scripts/test-gtk4-surface-capability.sh` runs a probe that establishes this, so
-the claim is evidence rather than a documentation reading -- and so that the day
-GTK 4 changes its answer, the gate fails and somebody re-reads the roadmap.
-
-Run the isolated contract without building V8:
-
-```bash
-bash scripts/test-linux-qt-host-kit.sh
-```
