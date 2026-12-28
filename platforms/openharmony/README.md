@@ -3,8 +3,7 @@
 An ordinary DevEco project that consumes migo's C SDK: it sees only the public
 headers in `include/migo/` and links `libmigo_capi.a` into its own
 `libmigohost.so`. That is the same relationship the Android NativeActivity host
-has with the Android C SDK, and keeping it that way is what makes this a test of
-the SDK rather than an extension of it.
+has with the Android C SDK.
 
 The surface is an ArkUI `XComponent`. Its `OnSurfaceCreated` callback hands over
 an `OHNativeWindow*`, which is exactly what
@@ -20,7 +19,8 @@ devices, `x86_64` for the emulator) and its `include/migo/` to
 `entry/src/main/cpp/migo-include/migo/`, then open the project in DevEco Studio
 and build the HAP.
 
-From the source tree:
+In the engine's source tree, which the public repository does not contain, two
+scripts do the same:
 
 ```sh
 bash scripts/build-ohos-host.sh --arch x86_64   # stage the SDK, build the HAP
@@ -108,10 +108,8 @@ completes it through `MigoHostServiceReply`, exactly once.
   location and Wi-Fi switches, the app's authorisations -- run for the app's
   life (`MigoDeviceReports`); the bridge keeps the last report of each and gives
   it to every session.
-- The numbers are `MigoHostServiceNumbers.ets`, generated from
-  `contracts/runtime/host-services.json` by `scripts/gen-ohos-host-services.py`
-  under the C header's names; `scripts/test-host-services-contract.sh` checks
-  it.
+- The numbers are `MigoHostServiceNumbers.ets`, generated with the
+  names of the C header, `migo/host_services.h`.
 - The native module is typed (`cpp/types/libmigohost`, linked by `ohpm install`
   before hvigor), so ArkTS checks every call into it.
 
@@ -121,7 +119,7 @@ pasteboard, and `getClipboardData` fails as permission denied rather than
 answer "" for text that is there. The emulator's microphone hands over one
 buffer and then fails every read, so a recording there holds a few
 milliseconds; its camera previews but takes no second stream, no photo and no
-video (migo-conformance's emulator ledger), so those are owed a device run. Bluetooth is measured only where the emulator has none: its
+video, so those are not verified yet. Bluetooth is measured only where the emulator has none: its
 calls fail as unavailable, with the codes content expects.
 
 ## The Performance+ product
@@ -174,11 +172,6 @@ a surface recreated under a running producer (its packets carry the generation
 they were configured with), and an ArkWeb renderer that exits (iOS rebuilds the
 producer after a WebContent termination; this host logs it).
 
-`scripts/test-ohos-host-contract.sh` holds the values the host shares with the
-producer, the engine and iOS -- the report channel, the endpoints, the socket
-ceiling and frame bound, the window and device answers -- and the lifecycle
-rules above.
-
 ## Content
 
 The HAP ships content as rawfiles, `entry/src/main/resources/rawfile/content/<name>/`,
@@ -194,8 +187,8 @@ touch, green while a finger is down, blue once every finger has lifted. Nothing
 else in it changes over time, so any pixel difference between two frames is
 attributable to input having crossed the C ABI, the engine, and reached JS.
 
-Any other content is built in with `scripts/build-ohos-host.sh --content DIR`
-(DIR holds `content/<name>/...`) and chosen at launch:
+To run other content, add it as `rawfile/content/<name>/`, build the HAP, and
+choose it at launch:
 
 ```sh
 hdc shell aa start -a EntryAbility -b com.migo.ohoshost --ps content <name>
@@ -213,9 +206,8 @@ Content's console reaches hilog, one line per line written, under the tag
 hdc shell hilog -x | grep migo-console
 ```
 
-That is the only window a native host has into content-side behaviour, and the
-one a test lane reads its verdicts from (migo-conformance `run-ohos-capi.sh`).
-hilog throttles a chatty process; for a lane turn that off first with
+That is the only window a native host has into content-side behaviour.
+hilog throttles a chatty process; to see every line, turn that off first with
 `hdc shell hilog -Q pidoff` and `hdc shell hilog -Q domainoff`.
 
 The engine's own diagnostics (the C ABI's `MIGO_CAPI_LOG`) are a launch
